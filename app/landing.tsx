@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,94 +15,199 @@ import {
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Polygon } from 'react-native-svg';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import {
-  Shield,
-  Flame,
-  Swords,
-  Sparkles,
-  Check,
   ArrowRight,
+  Check,
   Download,
-  Smartphone,
   Globe,
-  MessageSquarePlus,
-  Bug,
-  Lightbulb,
-  Wrench,
-  Crown,
+  Shield,
+  Smartphone,
 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useUserStore } from '@/store/user';
 import { useOnboardingStore } from '@/store/onboarding';
 import { identifyUser, trackEvent } from '@/lib/analytics';
+import {
+  calculateTDEE,
+  getCalorieTarget,
+  adjustCaloriesForPlan,
+  getMacros,
+} from '@/constants/calculations';
 
 const ANDROID_APK_URL =
   'https://expo.dev/artifacts/eas/9Po_VnGUsjSGTulLDLcHXFyB_zdbmiBUcWcRlT8HV1M.apk';
 
-// Live www.dreki-solutions.ai ("dreki-forge" / "asgard-glass") design tokens
-const BRAND = {
+// Live www.dreki-solutions.ai ("dreki-forge") palette
+const FORGE = {
   obsidian: '#090909',
   obsidianDeep: '#0c0c0b',
-  charcoal: '#171613',
+  iron: '#141311',
+  raised: '#171613',
   gold: '#e6b85b',
   goldPale: '#ffe2a1',
-  goldTint10: 'rgba(230, 184, 91, 0.10)',
-  goldTint25: 'rgba(224, 172, 71, 0.34)',
+  goldDim: 'rgba(230, 184, 91, 0.12)',
+  goldLine: 'rgba(224, 172, 71, 0.28)',
   ember: '#e99b5d',
   copper: '#b6532b',
-  emberTint12: 'rgba(233, 155, 93, 0.14)',
+  copperDim: 'rgba(182, 83, 43, 0.18)',
   steel: '#a7e0f3',
-  victory: '#2D7A4F',
   ivory: '#f1ece2',
   ivorySoft: '#d8d1c2',
-  smoke: '#b6afa0',
-  border: 'rgba(224, 172, 71, 0.24)',
+  muted: '#9b9487',
   danger: '#E57373',
 };
 
-type PathKey = 'glp1' | 'cut' | 'build';
+const EMBERS = Array.from({ length: 12 }, (_, i) => ({
+  id: i,
+  leftPct: 6 + ((i * 8.3) % 88),
+  size: 3 + (i % 3) * 1.5,
+  color: i % 3 === 0 ? FORGE.gold : i % 3 === 1 ? FORGE.ember : FORGE.copper,
+  duration: 3400 + (i % 4) * 900,
+  delay: (i % 5) * 550,
+}));
 
-const PATH_CONTENT: Record<
-  PathKey,
+function ForgeEmber({
+  leftPct,
+  size,
+  color,
+  duration,
+  delay,
+}: (typeof EMBERS)[number]) {
+  const y = useSharedValue(0);
+  const op = useSharedValue(0);
+
+  useEffect(() => {
+    op.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(0.75, { duration: duration * 0.3 }),
+          withTiming(0, { duration: duration * 0.7 })
+        ),
+        -1,
+        false
+      )
+    );
+    y.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(-190, { duration, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 0 })
+        ),
+        -1,
+        false
+      )
+    );
+  }, [delay, duration, op, y]);
+
+  const anim = useAnimatedStyle(() => ({
+    opacity: op.value,
+    transform: [{ translateY: y.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: `${leftPct}%`,
+          bottom: 18,
+          width: size,
+          height: size,
+          borderRadius: size,
+          backgroundColor: color,
+        },
+        anim,
+      ]}
+    />
+  );
+}
+
+function RunicCompassBackdrop() {
+  return (
+    <View style={styles.compassWrap} pointerEvents="none">
+      <Svg width={440} height={440} viewBox="0 0 200 200">
+        <Circle cx="100" cy="100" r="88" stroke={FORGE.gold} strokeWidth="0.6" strokeOpacity="0.14" fill="none" />
+        <Circle cx="100" cy="100" r="64" stroke={FORGE.gold} strokeWidth="0.5" strokeOpacity="0.1" fill="none" />
+        <Polygon
+          points="100,14 174,57 174,143 100,186 26,143 26,57"
+          stroke={FORGE.gold}
+          strokeWidth="0.6"
+          strokeOpacity="0.12"
+          fill="none"
+        />
+        <Line x1="100" y1="8" x2="100" y2="192" stroke={FORGE.gold} strokeWidth="0.6" strokeOpacity="0.12" />
+        <Line x1="8" y1="100" x2="192" y2="100" stroke={FORGE.gold} strokeWidth="0.6" strokeOpacity="0.12" />
+        <Path
+          d="M 35 35 L 165 165 M 165 35 L 35 165"
+          stroke={FORGE.gold}
+          strokeWidth="0.5"
+          strokeOpacity="0.1"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+type SimGoal = 'glp1' | 'cut' | 'build';
+
+const PIVOT_MODES: {
+  key: string;
+  label: string;
+  duration: string;
+  note: string;
+  exercises: string[];
+}[] = [
   {
-    label: string;
-    headline: string;
-    sub: string;
-    metrics: { label: string; value: string }[];
-  }
-> = {
-  glp1: {
-    label: 'GLP-1 Muscle Armor',
-    headline: 'LOSE FAT ON GLP-1.\nKEEP YOUR STRENGTH.',
-    sub: 'Bateman pharmacokinetic Shot Wave modeling syncs your protein shield, Peak/Cruise/Rebound calories, and lifting volume—plus a Reverse-Diet Taper Off-Ramp.',
-    metrics: [
-      { label: 'PROTEIN SHIELD', value: 'Muscle Armor Index 0–100' },
-      { label: 'SHOT WAVE', value: 'Peak · Cruise · Rebound' },
-      { label: 'OFF-RAMP', value: 'Reverse-Diet Taper' },
-    ],
+    key: 'standard',
+    label: 'FULL GYM',
+    duration: '55 MIN',
+    note: 'Heavy compound stimulus + progressive overload.',
+    exercises: ['Barbell Bench Press · 4 × 6–8', 'Incline DB Press · 3 × 10', 'Weighted Dips · 3 × 8–12', 'Cable Lateral Raise · 4 × 15'],
   },
-  cut: {
-    label: 'Fat Loss / Cut',
-    headline: 'CALIBRATED CUTTING.\nZERO METABOLIC GUESSWORK.',
-    sub: '21-day EMA weight trends and weekly +/-150 kcal Adaptive TDEE check-ins keep your deficit dialed in while Iron <-> Rations fuels heavy training days.',
-    metrics: [
-      { label: 'ADAPTIVE TDEE', value: '21-Day EMA Calibration' },
-      { label: 'MACRO RESCUE', value: 'AI Salvage My Day' },
-      { label: 'QUICK LOG', value: 'Text/Mic + Photo Scan' },
-    ],
+  {
+    key: 'rush',
+    label: '25-MIN RUSH',
+    duration: '25 MIN',
+    note: 'Antagonist supersets to hold 100% intensity in half the time.',
+    exercises: ['Incline DB Press ↔ Chest-Supported Row · 4 × 8', 'Weighted Pushups ↔ Face Pulls · 3 × 15', 'Overhead Tricep Ext · 2 × 12'],
   },
-  build: {
-    label: 'Strength & Hypertrophy',
-    headline: 'FORGE REAL STRENGTH.\nNEVER MISS A SESSION.',
-    sub: 'Live workout stopwatch, rest timer, Epley 1RM PR tracking, and 1-tap Battlefield Pivots when you have 25 minutes or only hotel dumbbells.',
-    metrics: [
-      { label: 'LIVE SESSION', value: 'PR & Volume Tracking' },
-      { label: '1-TAP PIVOT', value: '25-Min / Hotel / Back-Safe' },
-      { label: 'CO-OP RAIDS', value: 'Warband Boss Battles' },
-    ],
+  {
+    key: 'hotel',
+    label: 'HOTEL DBs',
+    duration: '35 MIN',
+    note: 'Zero barbells or cables required—built for road travel.',
+    exercises: ['Floor DB Press (3s eccentric) · 4 × 10', '1-Arm DB Row · 4 × 10/side', 'DB Arnold Press · 3 × 12', 'DB Hammer Curl · 3 × 15'],
   },
-};
+  {
+    key: 'back',
+    label: 'BACK-SAFE',
+    duration: '40 MIN',
+    note: 'Zero axial spinal loading—joint-friendly hypertrophy.',
+    exercises: ['Chest-Supported Machine Press · 4 × 10', 'Seal Row · 4 × 10', 'Belt Squat / Leg Ext · 3 × 12', 'Cable Flye · 3 × 15'],
+  },
+];
+
+const RANKS = [
+  { rune: 'ᛏ', name: 'THRALL', ratio: '0.75× BW', desc: 'Step onto the iron. Log your first 3 sessions.' },
+  { rune: 'ᚱ', name: 'RAIDER', ratio: '1.00× BW', desc: 'Hit body-weight compound lifts and 7-day protein shield.' },
+  { rune: 'ᛒ', name: 'BERSERKER', ratio: '1.25× BW', desc: '30 days forged. Adaptive TDEE locked in.' },
+  { rune: 'ᛃ', name: 'JARL', ratio: '1.50× BW', desc: 'Lead a Warband raid and sustain muscle under cut.' },
+  { rune: 'ᚹ', name: 'WARCHIEF', ratio: '1.75× BW', desc: 'Elite strength-to-weight ratio.' },
+  { rune: 'ᛟ', name: 'ODINBORN', ratio: '2.00× BW', desc: 'Apex strength & metabolic mastery.' },
+];
 
 const TIERS = [
   {
@@ -114,7 +219,7 @@ const TIERS = [
     route: '/onboarding',
     highlight: false,
     features: [
-      'Workout session timer, rest clock & PR detection',
+      'Live workout timer, rest clock & PR detection',
       'Food diary, Quick Shield & barcode scanner',
       'GLP-1 shot log & Bateman wave tracker',
       'Muscle Armor Index & 21-day Adaptive TDEE',
@@ -127,7 +232,7 @@ const TIERS = [
     monthly: '$14.99/mo',
     annual: '$89/yr',
     badge: 'SAVE 50%',
-    cta: 'START 7-DAY FREE TRIAL',
+    cta: 'START 7-DAY TRIAL',
     route: '/onboarding',
     highlight: false,
     features: [
@@ -157,43 +262,6 @@ const TIERS = [
   },
 ];
 
-function HexGridBackdrop() {
-  const hexes: { x: number; y: number }[] = [];
-  const size = 46;
-  const w = Math.sqrt(3) * size;
-  const h = 2 * size;
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 14; col++) {
-      hexes.push({
-        x: col * w + (row % 2 === 1 ? w / 2 : 0),
-        y: row * (h * 0.75),
-      });
-    }
-  }
-  const points = (cx: number, cy: number) =>
-    Array.from({ length: 6 }, (_, i) => {
-      const angle = (Math.PI / 180) * (60 * i - 30);
-      return `${(cx + size * Math.cos(angle)).toFixed(1)},${(cy + size * Math.sin(angle)).toFixed(1)}`;
-    }).join(' ');
-
-  return (
-    <View style={styles.hexWrap} pointerEvents="none">
-      <Svg width="100%" height="100%" viewBox="0 0 1100 420" preserveAspectRatio="xMidYMid slice">
-        {hexes.map((hex, idx) => (
-          <Polygon
-            key={idx}
-            points={points(hex.x, hex.y)}
-            fill="none"
-            stroke={BRAND.gold}
-            strokeWidth={1}
-            strokeOpacity={0.08}
-          />
-        ))}
-      </Svg>
-    </View>
-  );
-}
-
 export default function LandingScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -202,25 +270,29 @@ export default function LandingScreen() {
   const { setProfile } = useUserStore();
   const onboarding = useOnboardingStore();
 
-  const [activePath, setActivePath] = useState<PathKey>('glp1');
+  // Live Forge Simulator state
+  const [simGoal, setSimGoal] = useState<SimGoal>('glp1');
+  const [simWeight, setSimWeight] = useState<number>(210);
+  const [pivotIdx, setPivotIdx] = useState<number>(0);
+  const [rankIdx, setRankIdx] = useState<number>(2);
   const [billing, setBilling] = useState<'annual' | 'monthly'>('annual');
   const [spotsRemaining, setSpotsRemaining] = useState<number>(10);
 
-  // Section Y offsets for smooth scrolling
+  // Scroll targets
   const [signupY, setSignupY] = useState(0);
   const [downloadY, setDownloadY] = useState(0);
   const [feedbackY, setFeedbackY] = useState(0);
 
-  // Sign-up form state
+  // Sign-up form
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [goal, setGoal] = useState<'cut' | 'build' | 'recomp' | 'maintain'>('cut');
-  const [onGlp1, setOnGlp1] = useState(false);
+  const [onGlp1, setOnGlp1] = useState(true);
   const [signingUp, setSigningUp] = useState(false);
   const [signupMsg, setSignupMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Feedback form state
+  // Feedback form
   const [fbCategory, setFbCategory] = useState<'bug' | 'improvement' | 'feature'>('bug');
   const [fbEmail, setFbEmail] = useState('');
   const [fbTitle, setFbTitle] = useState('');
@@ -242,8 +314,23 @@ export default function LandingScreen() {
     };
   }, []);
 
+  const simNumbers = useMemo(() => {
+    const tdee = calculateTDEE(simWeight, 70, 34, 'male', 1.55);
+    const goalKey = simGoal === 'glp1' ? 'cut' : simGoal;
+    const base = getCalorieTarget(tdee, goalKey);
+    const cals = adjustCaloriesForPlan(base, simGoal === 'glp1' ? 'glp1' : 'balanced');
+    const macros = getMacros(cals, simGoal === 'glp1' ? 'glp1' : 'balanced');
+    const wave =
+      simGoal === 'glp1'
+        ? [0.62, 0.58, 0.72, 0.85, 0.92, 1.0, 1.05]
+        : simGoal === 'cut'
+        ? [0.9, 0.9, 1.05, 0.9, 0.9, 1.05, 0.95]
+        : [1.0, 1.08, 1.0, 1.1, 1.0, 1.08, 0.95];
+    return { cals, ...macros, wave };
+  }, [simGoal, simWeight]);
+
   const scrollTo = (y: number) => {
-    scrollRef.current?.scrollTo({ y: Math.max(0, y - 20), animated: true });
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
   };
 
   const handleFoundingSignUp = async () => {
@@ -251,7 +338,7 @@ export default function LandingScreen() {
     const trimmedEmail = email.trim();
     const trimmedName = name.trim() || 'Warrior';
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setSignupMsg({ type: 'err', text: 'Please enter a valid email address.' });
+      setSignupMsg({ type: 'err', text: 'Enter a valid email address.' });
       return;
     }
     if (password.length < 8) {
@@ -274,16 +361,14 @@ export default function LandingScreen() {
         setSignupMsg({ type: 'err', text: 'Could not create account. Please try again.' });
         return;
       }
-
       if (!data.session) {
         setSignupMsg({
           type: 'ok',
-          text: 'Account created! Check your inbox to confirm your email, then sign in to finish setup.',
+          text: 'Account created. Confirm your email, then sign in to activate your Founding Year.',
         });
         return;
       }
 
-      // Create initial profile row
       await supabase.from('profiles').upsert({
         id: data.user.id,
         name: trimmedName,
@@ -292,7 +377,6 @@ export default function LandingScreen() {
         onboarding_complete: false,
       });
 
-      // Attempt to claim Founding 10 free year of Viking Pro
       let grantedPlan: 'free' | 'pro' = 'free';
       try {
         const res = await fetch(
@@ -314,7 +398,7 @@ export default function LandingScreen() {
           }
         }
       } catch {
-        // Non-fatal; user still gets free account
+        // Non-fatal
       }
 
       onboarding.setField('name', trimmedName);
@@ -343,10 +427,9 @@ export default function LandingScreen() {
 
       identifyUser(data.user.id, { plan: grantedPlan, goal, foundingOffer: grantedPlan === 'pro' });
       trackEvent('landing_signup', { plan: grantedPlan, goal });
-
       router.replace('/onboarding/body');
     } catch (e: any) {
-      setSignupMsg({ type: 'err', text: e?.message ?? 'Sign up failed. Please try again.' });
+      setSignupMsg({ type: 'err', text: e?.message ?? 'Sign up failed.' });
     } finally {
       setSigningUp(false);
     }
@@ -376,7 +459,7 @@ export default function LandingScreen() {
       setFbDetails('');
       setFbMsg({
         type: 'ok',
-        text: 'Feedback received—thank you for helping forge Viking Fitness.',
+        text: 'Logged to the forge queue. Thank you for sharpening Viking Fitness.',
       });
     } catch (e: any) {
       setFbMsg({ type: 'err', text: e?.message ?? 'Could not submit feedback.' });
@@ -385,26 +468,26 @@ export default function LandingScreen() {
     }
   };
 
-  const path = PATH_CONTENT[activePath];
+  const activePivot = PIVOT_MODES[pivotIdx];
+  const activeRank = RANKS[rankIdx];
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <ScrollView ref={scrollRef} style={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Top Founding 10 Offer Strip */}
+        {/* Founding 10 Banner */}
         <TouchableOpacity
           style={styles.offerBar}
           onPress={() => scrollTo(signupY)}
-          activeOpacity={0.88}
+          activeOpacity={0.9}
         >
-          <Crown size={14} color={BRAND.obsidian} />
           <Text style={styles.offerBarText}>
-            FOUNDING 10 OFFER: FIRST 10 SIGN-UPS GET 1 YEAR OF VIKING PRO FREE ({spotsRemaining} OF
-            10 SPOTS LEFT) →
+            ᚠ FOUNDING 10 WARRIORS: FIRST 10 SIGN-UPS GET 1 YEAR OF VIKING PRO FREE ({spotsRemaining}
+            /10 SPOTS LEFT) →
           </Text>
         </TouchableOpacity>
 
-        {/* Top Navigation */}
+        {/* Top Bar */}
         <View style={styles.navOuter}>
           <View style={styles.navInner}>
             <View style={styles.brandLockup}>
@@ -415,7 +498,7 @@ export default function LandingScreen() {
               />
               <View>
                 <Text style={styles.brandWordmark}>VIKING FITNESS</Text>
-                <Text style={styles.brandSub}>BY DREKI SOLUTIONS</Text>
+                <Text style={styles.brandSub}>DREKI SOLUTIONS FORGE</Text>
               </View>
             </View>
 
@@ -430,11 +513,7 @@ export default function LandingScreen() {
                   </TouchableOpacity>
                 </>
               )}
-              <TouchableOpacity
-                onPress={() => router.push('/signin')}
-                style={styles.navGhostBtn}
-                activeOpacity={0.8}
-              >
+              <TouchableOpacity onPress={() => router.push('/signin')} style={styles.navGhostBtn}>
                 <Text style={styles.navGhostText}>SIGN IN</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -442,97 +521,255 @@ export default function LandingScreen() {
                 style={styles.navPrimaryBtn}
                 activeOpacity={0.85}
               >
-                <Text style={styles.navPrimaryText}>CLAIM FREE YEAR</Text>
+                <Text style={styles.navPrimaryText}>CLAIM PRO YEAR</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
 
-        {/* Dynamic Hero Section */}
+        {/* Asymmetrical Hero + Live Forge Calculator */}
         <View style={styles.heroOuter}>
-          <HexGridBackdrop />
-          <View style={styles.heroInner}>
-            <View style={styles.eyebrowPill}>
-              <Sparkles size={13} color={BRAND.gold} />
-              <Text style={styles.eyebrowText}>
-                SMARTER TOOLS · UNFAIR RESULTS · {spotsRemaining} FOUNDING SPOTS LEFT
+          <RunicCompassBackdrop />
+          {EMBERS.map((e) => (
+            <ForgeEmber key={e.id} {...e} />
+          ))}
+
+          <View style={[styles.heroInner, isWide && styles.heroInnerWide]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.runeTag}>ᛟ ELDER IRON · ADAPTIVE METABOLISM · GLP-1 ARMOR</Text>
+              <Text style={[styles.heroTitle, !isWide && styles.heroTitleMobile]}>
+                FORGE THE BODY.{'\n'}KEEP EVERY OUNCE OF IRON.
               </Text>
+              <Text style={styles.heroBody}>
+                Built for lifters, cuts, and GLP-1 warriors who refuse to lose strength while
+                dropping fat. Real pharmacokinetics, 21-day metabolic calibration, and 24/7 Mimir AI
+                coaching.
+              </Text>
+
+              <View style={[styles.heroCtas, !isWide && styles.heroCtasMobile]}>
+                <TouchableOpacity
+                  style={styles.ctaPrimary}
+                  onPress={() => scrollTo(signupY)}
+                  activeOpacity={0.88}
+                >
+                  <Text style={styles.ctaPrimaryText}>
+                    {spotsRemaining > 0
+                      ? `CLAIM FREE PRO YEAR (${spotsRemaining}/10)`
+                      : 'START 7-DAY FREE TRIAL'}
+                  </Text>
+                  <ArrowRight size={16} color={FORGE.obsidian} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.ctaSecondary}
+                  onPress={() => scrollTo(downloadY)}
+                  activeOpacity={0.85}
+                >
+                  <Download size={15} color={FORGE.gold} />
+                  <Text style={styles.ctaSecondaryText}>ANDROID APK / WEB</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
-            {/* Interactive Path Switcher */}
-            <View style={styles.pathTabs}>
-              {(Object.keys(PATH_CONTENT) as PathKey[]).map((key) => {
-                const active = activePath === key;
+            {/* Interactive Live Forge Calculator */}
+            <View style={[styles.simSlab, isWide && { width: 430 }]}>
+              <View style={styles.simHeader}>
+                <Text style={styles.simKicker}>LIVE FORGE PREVIEW</Text>
+                <Text style={styles.simSub}>TAP TO TEST YOUR TARGETS</Text>
+              </View>
+
+              <View style={styles.simRow}>
+                {(
+                  [
+                    { k: 'glp1', l: 'GLP-1 Armor' },
+                    { k: 'cut', l: 'Cut Fat' },
+                    { k: 'build', l: 'Build Iron' },
+                  ] as const
+                ).map((g) => {
+                  const active = simGoal === g.k;
+                  return (
+                    <TouchableOpacity
+                      key={g.k}
+                      style={[styles.simBtn, active && styles.simBtnOn]}
+                      onPress={() => setSimGoal(g.k)}
+                    >
+                      <Text style={[styles.simBtnText, active && { color: FORGE.obsidian }]}>
+                        {g.l}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.simRow}>
+                {[160, 190, 210, 240].map((w) => {
+                  const active = simWeight === w;
+                  return (
+                    <TouchableOpacity
+                      key={w}
+                      style={[styles.simBtn, active && styles.simBtnOn]}
+                      onPress={() => setSimWeight(w)}
+                    >
+                      <Text style={[styles.simBtnText, active && { color: FORGE.obsidian }]}>
+                        {w} lb
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.simStats}>
+                <View style={styles.simStat}>
+                  <Text style={styles.simStatLabel}>DAILY TARGET</Text>
+                  <Text style={styles.simStatVal}>{simNumbers.cals}</Text>
+                  <Text style={styles.simStatUnit}>kcal</Text>
+                </View>
+                <View style={styles.simDivider} />
+                <View style={styles.simStat}>
+                  <Text style={styles.simStatLabel}>PROTEIN SHIELD</Text>
+                  <Text style={[styles.simStatVal, { color: FORGE.gold }]}>
+                    {simNumbers.protein}g
+                  </Text>
+                  <Text style={styles.simStatUnit}>floor</Text>
+                </View>
+                <View style={styles.simDivider} />
+                <View style={styles.simStat}>
+                  <Text style={styles.simStatLabel}>CARB / FAT</Text>
+                  <Text style={styles.simStatVal}>
+                    {simNumbers.carbs}/{simNumbers.fat}
+                  </Text>
+                  <Text style={styles.simStatUnit}>grams</Text>
+                </View>
+              </View>
+
+              <Text style={styles.waveLabel}>
+                {simGoal === 'glp1'
+                  ? '7-DAY SHOT WAVE (PEAK → CRUISE → REBOUND)'
+                  : '7-DAY IRON <-> RATIONS CYCLING'}
+              </Text>
+              <View style={styles.waveBars}>
+                {simNumbers.wave.map((mult, idx) => (
+                  <View key={idx} style={styles.waveCol}>
+                    <View
+                      style={[
+                        styles.waveFill,
+                        {
+                          height: Math.round(mult * 46),
+                          backgroundColor:
+                            idx < 2 && simGoal === 'glp1' ? FORGE.copper : FORGE.gold,
+                        },
+                      ]}
+                    />
+                    <Text style={styles.waveDay}>D{idx + 1}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Interactive Battlefield Pivot Demo */}
+        <View style={[styles.band, styles.bandAlt]}>
+          <View style={styles.container}>
+            <View style={[styles.splitRow, isWide && styles.splitRowWide]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionRune}>ᚦ BATTLEFIELD PIVOT ENGINE</Text>
+                <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
+                  ADAPT TODAY’S SESSION IN ONE TAP
+                </Text>
+                <Text style={styles.sectionLead}>
+                  Tap a real-world constraint below to watch today’s training block re-forge
+                  instantly—without losing progressive overload.
+                </Text>
+
+                <View style={styles.pivotTabs}>
+                  {PIVOT_MODES.map((m, i) => {
+                    const active = pivotIdx === i;
+                    return (
+                      <TouchableOpacity
+                        key={m.key}
+                        style={[styles.pivotTab, active && styles.pivotTabOn]}
+                        onPress={() => setPivotIdx(i)}
+                      >
+                        <Text style={[styles.pivotTabText, active && { color: FORGE.obsidian }]}>
+                          {m.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={[styles.forgedPanel, isWide && { width: 480 }]}>
+                <View style={styles.panelTopBar}>
+                  <Text style={styles.panelTitle}>{activePivot.label}</Text>
+                  <Text style={styles.panelMeta}>{activePivot.duration}</Text>
+                </View>
+                <Text style={styles.panelNote}>{activePivot.note}</Text>
+                <View style={styles.exerciseList}>
+                  {activePivot.exercises.map((ex, i) => (
+                    <View key={ex} style={styles.exerciseRow}>
+                      <Text style={styles.exerciseIdx}>0{i + 1}</Text>
+                      <Text style={styles.exerciseName}>{ex}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Interactive Norse Rank Ladder */}
+        <View style={styles.band}>
+          <View style={styles.container}>
+            <Text style={styles.sectionRune}>ᛟ THE ASCENT</Text>
+            <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
+              SIX RANKS FROM THRALL TO ODINBORN
+            </Text>
+
+            <View style={styles.rankStrip}>
+              {RANKS.map((r, i) => {
+                const active = rankIdx === i;
                 return (
                   <TouchableOpacity
-                    key={key}
-                    style={[styles.pathTab, active && styles.pathTabActive]}
-                    onPress={() => setActivePath(key)}
-                    activeOpacity={0.85}
+                    key={r.name}
+                    style={[styles.rankNode, active && styles.rankNodeOn]}
+                    onPress={() => setRankIdx(i)}
                   >
-                    <Text style={[styles.pathTabText, active && styles.pathTabTextActive]}>
-                      {PATH_CONTENT[key].label}
+                    <Text style={[styles.rankRune, active && { color: FORGE.obsidian }]}>
+                      {r.rune}
+                    </Text>
+                    <Text style={[styles.rankName, active && { color: FORGE.obsidian }]}>
+                      {r.name}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <Text style={[styles.heroTitle, !isWide && styles.heroTitleMobile]}>
-              {path.headline}
-            </Text>
-
-            <Text style={styles.heroBody}>{path.sub}</Text>
-
-            <View style={[styles.heroCtas, !isWide && styles.heroCtasMobile]}>
-              <TouchableOpacity
-                style={styles.ctaPrimary}
-                onPress={() => scrollTo(signupY)}
-                activeOpacity={0.88}
-              >
-                <Text style={styles.ctaPrimaryText}>
-                  {spotsRemaining > 0
-                    ? `CLAIM 1 YEAR PRO FREE (${spotsRemaining}/10 LEFT)`
-                    : 'START FREE 7-DAY TRIAL'}
-                </Text>
-                <ArrowRight size={17} color={BRAND.obsidian} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.ctaSecondary}
-                onPress={() => scrollTo(downloadY)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.ctaSecondaryText}>DOWNLOAD APP</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.proofGrid, !isWide && styles.proofGridMobile]}>
-              {path.metrics.map((item) => (
-                <View key={item.label} style={styles.proofCard}>
-                  <Text style={styles.proofLabel}>{item.label}</Text>
-                  <Text style={styles.proofValue}>{item.value}</Text>
-                </View>
-              ))}
+            <View style={styles.rankDetail}>
+              <Text style={styles.rankDetailTitle}>
+                {activeRank.rune} {activeRank.name} — {activeRank.ratio}
+              </Text>
+              <Text style={styles.rankDetailDesc}>{activeRank.desc}</Text>
             </View>
           </View>
         </View>
 
-        {/* Founding 10 Sign-Up Form Section */}
+        {/* Founding 10 Sign-Up Section */}
         <View
-          style={styles.sectionOuter}
+          style={[styles.band, styles.bandAlt]}
           onLayout={(e) => setSignupY(e.nativeEvent.layout.y)}
         >
-          <View style={styles.sectionInner}>
+          <View style={styles.container}>
             <View style={[styles.splitRow, isWide && styles.splitRowWide]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sectionEyebrow}>FOUNDING WARRIOR OFFER</Text>
+                <Text style={styles.sectionRune}>ᚠ FOUNDING WARRIOR OFFER</Text>
                 <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
                   FIRST 10 SIGN-UPS GET 1 YEAR OF VIKING PRO FREE
                 </Text>
                 <Text style={styles.sectionLead}>
-                  Normally $149/year. Create your account below to lock in one of the{' '}
-                  {spotsRemaining} remaining Founding Warrior spots (includes Premium + Pro)—no
-                  credit card required.
+                  Normally $149/year. Claim one of the {spotsRemaining} remaining Founding Warrior
+                  spots—unlocking Mimir 24/7 AI Coach, Plate Photo Scan, and every Premium tool.
                 </Text>
 
                 <View style={styles.offerBullets}>
@@ -542,27 +779,25 @@ export default function LandingScreen() {
                     '1-tap Battlefield Pivots & AI Salvage My Day',
                     'GLP-1 Reverse-Diet Taper, Adaptive TDEE & Warband Raids',
                   ].map((b) => (
-                    <View key={b} style={styles.tierFeatureRow}>
-                      <Check size={16} color={BRAND.gold} />
-                      <Text style={styles.tierFeatureText}>{b}</Text>
+                    <View key={b} style={styles.bulletRow}>
+                      <Check size={16} color={FORGE.gold} />
+                      <Text style={styles.bulletText}>{b}</Text>
                     </View>
                   ))}
                 </View>
               </View>
 
-              <View style={[styles.formCard, isWide && { width: 460 }]}>
-                <View style={styles.formHeaderRow}>
-                  <Text style={styles.formTitle}>CREATE YOUR ACCOUNT</Text>
-                  <View style={styles.spotsChip}>
-                    <Text style={styles.spotsChipText}>{spotsRemaining}/10 LEFT</Text>
-                  </View>
+              <View style={[styles.forgedPanel, isWide && { width: 460 }]}>
+                <View style={styles.panelTopBar}>
+                  <Text style={styles.panelTitle}>FORGE YOUR ACCOUNT</Text>
+                  <Text style={styles.panelMeta}>{spotsRemaining}/10 LEFT</Text>
                 </View>
 
                 <Text style={styles.inputLabel}>NAME</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="Ragnar"
-                  placeholderTextColor={BRAND.smoke}
+                  placeholderTextColor={FORGE.muted}
                   value={name}
                   onChangeText={setName}
                 />
@@ -571,7 +806,7 @@ export default function LandingScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="warrior@example.com"
-                  placeholderTextColor={BRAND.smoke}
+                  placeholderTextColor={FORGE.muted}
                   value={email}
                   onChangeText={setEmail}
                   keyboardType="email-address"
@@ -582,7 +817,7 @@ export default function LandingScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Minimum 8 characters"
-                  placeholderTextColor={BRAND.smoke}
+                  placeholderTextColor={FORGE.muted}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
@@ -604,7 +839,7 @@ export default function LandingScreen() {
                       onPress={() => setGoal(g.k)}
                     >
                       <Text
-                        style={[styles.choiceChipText, goal === g.k && { color: BRAND.obsidian }]}
+                        style={[styles.choiceChipText, goal === g.k && { color: FORGE.obsidian }]}
                       >
                         {g.l}
                       </Text>
@@ -616,8 +851,8 @@ export default function LandingScreen() {
                   style={[styles.glp1Toggle, onGlp1 && styles.glp1ToggleOn]}
                   onPress={() => setOnGlp1((v) => !v)}
                 >
-                  <Shield size={15} color={onGlp1 ? BRAND.obsidian : BRAND.gold} />
-                  <Text style={[styles.glp1ToggleText, onGlp1 && { color: BRAND.obsidian }]}>
+                  <Shield size={15} color={onGlp1 ? FORGE.obsidian : FORGE.gold} />
+                  <Text style={[styles.glp1ToggleText, onGlp1 && { color: FORGE.obsidian }]}>
                     {onGlp1 ? '✓ GLP-1 Muscle Armor Enabled' : 'I’m on a GLP-1 (Ozempic / Zepbound)'}
                   </Text>
                 </TouchableOpacity>
@@ -626,7 +861,7 @@ export default function LandingScreen() {
                   <Text
                     style={[
                       styles.formFeedback,
-                      { color: signupMsg.type === 'ok' ? '#66BB6A' : BRAND.danger },
+                      { color: signupMsg.type === 'ok' ? '#66BB6A' : FORGE.danger },
                     ]}
                   >
                     {signupMsg.text}
@@ -640,11 +875,11 @@ export default function LandingScreen() {
                   activeOpacity={0.85}
                 >
                   {signingUp ? (
-                    <ActivityIndicator size="small" color={BRAND.obsidian} />
+                    <ActivityIndicator size="small" color={FORGE.obsidian} />
                   ) : (
                     <Text style={styles.submitBtnText}>
                       {spotsRemaining > 0
-                        ? 'CLAIM FREE YEAR & ENTER'
+                        ? 'CLAIM FREE PRO YEAR & ENTER'
                         : 'CREATE ACCOUNT & START TRIAL'}
                     </Text>
                   )}
@@ -655,60 +890,49 @@ export default function LandingScreen() {
         </View>
 
         {/* Download Section */}
-        <View
-          style={[styles.sectionOuter, styles.altBand]}
-          onLayout={(e) => setDownloadY(e.nativeEvent.layout.y)}
-        >
-          <View style={styles.sectionInner}>
-            <Text style={styles.sectionEyebrow}>GET VIKING FITNESS</Text>
+        <View style={styles.band} onLayout={(e) => setDownloadY(e.nativeEvent.layout.y)}>
+          <View style={styles.container}>
+            <Text style={styles.sectionRune}>ᛞ DEPLOY ANYWHERE</Text>
             <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
-              DOWNLOAD & TRAIN ANYWHERE
+              DOWNLOAD VIKING FITNESS
             </Text>
 
             <View style={[styles.tiersRow, isWide && styles.tiersRowWide]}>
-              <View style={[styles.downloadCard, isWide && { flex: 1 }]}>
-                <Globe size={22} color={BRAND.gold} />
-                <Text style={styles.downloadTitle}>Web App (Instant)</Text>
+              <View style={[styles.forgedPanel, isWide && { flex: 1 }]}>
+                <Globe size={20} color={FORGE.gold} />
+                <Text style={styles.downloadTitle}>WEB APP (INSTANT)</Text>
                 <Text style={styles.downloadDesc}>
-                  Run the full Viking Fitness app right in your desktop or mobile browser—zero
-                  install required.
+                  Run the full app in Chrome, Safari, or desktop with zero install.
                 </Text>
-                <TouchableOpacity
-                  style={styles.tierCta}
-                  onPress={() => router.push('/onboarding')}
-                >
+                <TouchableOpacity style={styles.tierCta} onPress={() => router.push('/onboarding')}>
                   <Text style={styles.tierCtaText}>LAUNCH WEB APP</Text>
                 </TouchableOpacity>
               </View>
 
-              <View style={[styles.downloadCard, styles.tierCardHighlight, isWide && { flex: 1 }]}>
-                <Download size={22} color={BRAND.ember} />
-                <Text style={styles.downloadTitle}>Android Direct APK</Text>
+              <View style={[styles.forgedPanel, styles.panelHighlight, isWide && { flex: 1 }]}>
+                <Download size={20} color={FORGE.ember} />
+                <Text style={styles.downloadTitle}>ANDROID DIRECT APK</Text>
                 <Text style={styles.downloadDesc}>
-                  Direct Android install package from Dreki Solutions. Tap to download and install
-                  on any Android phone.
+                  Direct Android build from Dreki Solutions—install immediately on any Android
+                  phone.
                 </Text>
                 <TouchableOpacity
                   style={[styles.tierCta, styles.tierCtaHighlight]}
                   onPress={() => Linking.openURL(ANDROID_APK_URL)}
                 >
-                  <Text style={[styles.tierCtaText, { color: BRAND.obsidian }]}>
+                  <Text style={[styles.tierCtaText, { color: FORGE.obsidian }]}>
                     DOWNLOAD ANDROID APK
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              <View style={[styles.downloadCard, isWide && { flex: 1 }]}>
-                <Smartphone size={22} color={BRAND.steel} />
-                <Text style={styles.downloadTitle}>iPhone / iPad</Text>
+              <View style={[styles.forgedPanel, isWide && { flex: 1 }]}>
+                <Smartphone size={20} color={FORGE.steel} />
+                <Text style={styles.downloadTitle}>IPHONE / IPAD</Text>
                 <Text style={styles.downloadDesc}>
-                  Native iOS build is in preparation. Open the Web App in Safari and tap “Add to
-                  Home Screen” for full-screen access.
+                  Native iOS TestFlight in progress. Use Safari → Share → Add to Home Screen now.
                 </Text>
-                <TouchableOpacity
-                  style={styles.tierCta}
-                  onPress={() => router.push('/onboarding')}
-                >
+                <TouchableOpacity style={styles.tierCta} onPress={() => router.push('/onboarding')}>
                   <Text style={styles.tierCtaText}>OPEN IN SAFARI</Text>
                 </TouchableOpacity>
               </View>
@@ -717,11 +941,11 @@ export default function LandingScreen() {
         </View>
 
         {/* Pricing Section */}
-        <View style={styles.sectionOuter}>
-          <View style={styles.sectionInner}>
-            <Text style={styles.sectionEyebrow}>SIMPLE PRICING</Text>
+        <View style={[styles.band, styles.bandAlt]}>
+          <View style={styles.container}>
+            <Text style={styles.sectionRune}>ᚱ BATTLE PASSES</Text>
             <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
-              CHOOSE YOUR BATTLE PASS
+              SIMPLE, TRANSPARENT PRICING
             </Text>
 
             <View style={styles.billingToggle}>
@@ -746,20 +970,13 @@ export default function LandingScreen() {
                 <View
                   key={tier.name}
                   style={[
-                    styles.tierCard,
-                    isWide && styles.tierCardWide,
-                    tier.highlight && styles.tierCardHighlight,
+                    styles.forgedPanel,
+                    isWide && { flex: 1 },
+                    tier.highlight && styles.panelHighlight,
                   ]}
                 >
                   {tier.badge && (
-                    <View
-                      style={[
-                        styles.tierBadge,
-                        tier.highlight && { backgroundColor: BRAND.ember },
-                      ]}
-                    >
-                      <Text style={styles.tierBadgeText}>{tier.badge}</Text>
-                    </View>
+                    <Text style={styles.tierBadgeText}>{tier.badge}</Text>
                   )}
                   <Text style={styles.tierName}>{tier.name}</Text>
                   <Text style={styles.tierSubtitle}>{tier.subtitle}</Text>
@@ -769,9 +986,9 @@ export default function LandingScreen() {
 
                   <View style={styles.tierFeatures}>
                     {tier.features.map((f) => (
-                      <View key={f} style={styles.tierFeatureRow}>
-                        <Check size={15} color={BRAND.gold} />
-                        <Text style={styles.tierFeatureText}>{f}</Text>
+                      <View key={f} style={styles.bulletRow}>
+                        <Check size={15} color={FORGE.gold} />
+                        <Text style={styles.bulletText}>{f}</Text>
                       </View>
                     ))}
                   </View>
@@ -788,7 +1005,7 @@ export default function LandingScreen() {
                     <Text
                       style={[
                         styles.tierCtaText,
-                        tier.highlight && { color: BRAND.obsidian },
+                        tier.highlight && { color: FORGE.obsidian },
                       ]}
                     >
                       {tier.cta}
@@ -800,40 +1017,31 @@ export default function LandingScreen() {
           </View>
         </View>
 
-        {/* Feedback Form Section */}
-        <View
-          style={[styles.sectionOuter, styles.altBand]}
-          onLayout={(e) => setFeedbackY(e.nativeEvent.layout.y)}
-        >
-          <View style={styles.sectionInner}>
+        {/* Feedback Form */}
+        <View style={styles.band} onLayout={(e) => setFeedbackY(e.nativeEvent.layout.y)}>
+          <View style={styles.container}>
             <View style={[styles.splitRow, isWide && styles.splitRowWide]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sectionEyebrow}>DIRECT LINE TO THE FORGE</Text>
+                <Text style={styles.sectionRune}>ᚲ REPORT & SUGGEST</Text>
                 <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
-                  REPORT A BUG OR SUGGEST A FEATURE
+                  REPORT A BUG OR SHAPE THE ROADMAP
                 </Text>
                 <Text style={styles.sectionLead}>
-                  Found a rough edge, have an improvement idea, or want a specific feature built?
-                  Send it straight to our engineering queue.
+                  Early testers build the weapon. Send bug reports, improvements, or feature
+                  requests straight to our engineering queue.
                 </Text>
               </View>
 
-              <View style={[styles.formCard, isWide && { width: 520 }]}>
-                <View style={styles.formHeaderRow}>
-                  <Text style={styles.formTitle}>SUBMIT FEEDBACK</Text>
-                  <MessageSquarePlus size={18} color={BRAND.gold} />
-                </View>
-
+              <View style={[styles.forgedPanel, isWide && { width: 520 }]}>
                 <Text style={styles.inputLabel}>TYPE</Text>
                 <View style={styles.chipRow}>
                   {(
                     [
-                      { k: 'bug', l: 'Bug Report', icon: Bug },
-                      { k: 'improvement', l: 'Improvement', icon: Wrench },
-                      { k: 'feature', l: 'Feature Idea', icon: Lightbulb },
+                      { k: 'bug', l: 'Bug Report' },
+                      { k: 'improvement', l: 'Improvement' },
+                      { k: 'feature', l: 'Feature Idea' },
                     ] as const
                   ).map((cat) => {
-                    const Icon = cat.icon;
                     const active = fbCategory === cat.k;
                     return (
                       <TouchableOpacity
@@ -841,14 +1049,11 @@ export default function LandingScreen() {
                         style={[styles.choiceChip, active && styles.choiceChipOn]}
                         onPress={() => setFbCategory(cat.k)}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                          <Icon size={13} color={active ? BRAND.obsidian : BRAND.gold} />
-                          <Text
-                            style={[styles.choiceChipText, active && { color: BRAND.obsidian }]}
-                          >
-                            {cat.l}
-                          </Text>
-                        </View>
+                        <Text
+                          style={[styles.choiceChipText, active && { color: FORGE.obsidian }]}
+                        >
+                          {cat.l}
+                        </Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -857,8 +1062,8 @@ export default function LandingScreen() {
                 <Text style={styles.inputLabel}>EMAIL (OPTIONAL)</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="So we can follow up if needed"
-                  placeholderTextColor={BRAND.smoke}
+                  placeholder="So we can follow up"
+                  placeholderTextColor={FORGE.muted}
                   value={fbEmail}
                   onChangeText={setFbEmail}
                   keyboardType="email-address"
@@ -868,17 +1073,17 @@ export default function LandingScreen() {
                 <Text style={styles.inputLabel}>SUMMARY</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="Short title (e.g. Barcode scan on iPhone Safari)"
-                  placeholderTextColor={BRAND.smoke}
+                  placeholder="Short title"
+                  placeholderTextColor={FORGE.muted}
                   value={fbTitle}
                   onChangeText={setFbTitle}
                 />
 
                 <Text style={styles.inputLabel}>DETAILS</Text>
                 <TextInput
-                  style={[styles.input, { height: 92, textAlignVertical: 'top', paddingTop: 10 }]}
-                  placeholder="Steps to reproduce, or what you'd like to see..."
-                  placeholderTextColor={BRAND.smoke}
+                  style={[styles.input, { height: 90, textAlignVertical: 'top', paddingTop: 10 }]}
+                  placeholder="Steps to reproduce or feature details..."
+                  placeholderTextColor={FORGE.muted}
                   value={fbDetails}
                   onChangeText={setFbDetails}
                   multiline
@@ -888,7 +1093,7 @@ export default function LandingScreen() {
                   <Text
                     style={[
                       styles.formFeedback,
-                      { color: fbMsg.type === 'ok' ? '#66BB6A' : BRAND.danger },
+                      { color: fbMsg.type === 'ok' ? '#66BB6A' : FORGE.danger },
                     ]}
                   >
                     {fbMsg.text}
@@ -902,9 +1107,9 @@ export default function LandingScreen() {
                   activeOpacity={0.85}
                 >
                   {sendingFb ? (
-                    <ActivityIndicator size="small" color={BRAND.obsidian} />
+                    <ActivityIndicator size="small" color={FORGE.obsidian} />
                   ) : (
-                    <Text style={styles.submitBtnText}>SEND FEEDBACK</Text>
+                    <Text style={styles.submitBtnText}>SEND TO THE FORGE</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -920,9 +1125,6 @@ export default function LandingScreen() {
               style={styles.footerLogo}
               resizeMode="contain"
             />
-            <Text style={styles.footerTagline}>
-              Smarter Tools. Unfair Results. Total Dominance.
-            </Text>
             <View style={styles.footerLinks}>
               <TouchableOpacity onPress={() => scrollTo(signupY)}>
                 <Text style={styles.footerLink}>Founding Offer</Text>
@@ -937,14 +1139,14 @@ export default function LandingScreen() {
                 <Text style={styles.footerLink}>Sign In</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/privacy')}>
-                <Text style={styles.footerLink}>Privacy Policy</Text>
+                <Text style={styles.footerLink}>Privacy</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/terms')}>
-                <Text style={styles.footerLink}>Terms of Service</Text>
+                <Text style={styles.footerLink}>Terms</Text>
               </TouchableOpacity>
             </View>
             <Text style={styles.footerCopy}>
-              © {new Date().getFullYear()} Dreki Solutions LLC · All rights reserved.
+              © {new Date().getFullYear()} Dreki Solutions LLC
             </Text>
           </View>
         </View>
@@ -954,33 +1156,30 @@ export default function LandingScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: BRAND.obsidian },
-  scroll: { flex: 1, backgroundColor: BRAND.obsidian },
+  safe: { flex: 1, backgroundColor: FORGE.obsidian },
+  scroll: { flex: 1, backgroundColor: FORGE.obsidian },
 
   offerBar: {
-    backgroundColor: BRAND.gold,
+    backgroundColor: FORGE.gold,
     paddingVertical: 9,
     paddingHorizontal: 16,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   offerBarText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 11,
-    color: BRAND.obsidian,
-    letterSpacing: 0.9,
+    color: FORGE.obsidian,
+    letterSpacing: 1,
     textAlign: 'center',
   },
 
   navOuter: {
     borderBottomWidth: 1,
-    borderBottomColor: BRAND.border,
-    backgroundColor: BRAND.obsidian,
+    borderBottomColor: FORGE.goldLine,
+    backgroundColor: FORGE.obsidian,
   },
   navInner: {
-    maxWidth: 1120,
+    maxWidth: 1140,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 24,
@@ -995,253 +1194,303 @@ const styles = StyleSheet.create({
   brandWordmark: {
     fontFamily: 'Cinzel_700Bold',
     fontSize: 16,
-    color: BRAND.ivory,
-    letterSpacing: 1.5,
+    color: FORGE.ivory,
+    letterSpacing: 1.8,
   },
   brandSub: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 10,
-    color: BRAND.gold,
-    letterSpacing: 1.5,
+    fontSize: 9,
+    color: FORGE.gold,
+    letterSpacing: 1.6,
   },
   navActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  navGhostBtn: { paddingHorizontal: 12, paddingVertical: 8 },
+  navGhostBtn: { paddingHorizontal: 10, paddingVertical: 8 },
   navGhostText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 12,
-    color: BRAND.ivory,
-    letterSpacing: 0.8,
+    color: FORGE.ivorySoft,
+    letterSpacing: 0.9,
   },
   navPrimaryBtn: {
-    backgroundColor: BRAND.ember,
+    backgroundColor: FORGE.ember,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 8,
+    borderRadius: 4,
   },
   navPrimaryText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 12,
-    color: BRAND.obsidian,
-    letterSpacing: 0.8,
+    fontSize: 11,
+    color: FORGE.obsidian,
+    letterSpacing: 1,
   },
 
   heroOuter: {
     position: 'relative',
     overflow: 'hidden',
     borderBottomWidth: 1,
-    borderBottomColor: BRAND.border,
+    borderBottomColor: FORGE.goldLine,
   },
-  hexWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  compassWrap: {
+    position: 'absolute',
+    right: -60,
+    top: -40,
+    opacity: 0.9,
+  },
   heroInner: {
-    maxWidth: 1120,
+    maxWidth: 1140,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 24,
     paddingVertical: 56,
-    alignItems: 'flex-start',
+    gap: 32,
   },
-  eyebrowPill: {
+  heroInnerWide: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: BRAND.goldTint25,
-    backgroundColor: BRAND.goldTint10,
-    marginBottom: 18,
+    gap: 44,
   },
-  eyebrowText: {
+  runeTag: {
     fontFamily: 'Inter_500Medium',
     fontSize: 11,
-    color: BRAND.gold,
-    letterSpacing: 1.2,
+    color: FORGE.gold,
+    letterSpacing: 1.8,
+    marginBottom: 14,
   },
-  pathTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
-  pathTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: BRAND.border,
-    backgroundColor: BRAND.charcoal,
-  },
-  pathTabActive: {
-    borderColor: BRAND.gold,
-    backgroundColor: BRAND.goldTint10,
-  },
-  pathTabText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: BRAND.smoke },
-  pathTabTextActive: { color: BRAND.gold },
-
   heroTitle: {
     fontFamily: 'Cinzel_700Bold',
     fontSize: 48,
     lineHeight: 56,
-    color: BRAND.ivory,
+    color: FORGE.ivory,
     letterSpacing: 1,
-    maxWidth: 840,
   },
-  heroTitleMobile: { fontSize: 32, lineHeight: 40 },
+  heroTitleMobile: { fontSize: 32, lineHeight: 39 },
   heroBody: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 17,
-    lineHeight: 27,
-    color: '#B8B8B8',
-    maxWidth: 660,
+    fontSize: 16,
+    lineHeight: 26,
+    color: FORGE.ivorySoft,
     marginTop: 16,
+    maxWidth: 580,
   },
-  heroCtas: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 28 },
-  heroCtasMobile: { flexDirection: 'column', alignItems: 'stretch', width: '100%' },
+  heroCtas: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 28 },
+  heroCtasMobile: { flexDirection: 'column', alignItems: 'stretch' },
   ctaPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    backgroundColor: BRAND.ember,
-    paddingHorizontal: 22,
-    paddingVertical: 15,
-    borderRadius: 8,
+    gap: 8,
+    backgroundColor: FORGE.ember,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 4,
   },
   ctaPrimaryText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: BRAND.obsidian,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    color: FORGE.obsidian,
+    letterSpacing: 1,
   },
   ctaSecondary: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
     borderWidth: 1,
-    borderColor: BRAND.gold,
-    paddingHorizontal: 22,
-    paddingVertical: 15,
-    borderRadius: 8,
-    backgroundColor: BRAND.goldTint10,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.goldDim,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 4,
   },
   ctaSecondaryText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: BRAND.ivory,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    color: FORGE.ivory,
+    letterSpacing: 1,
   },
 
-  proofGrid: { flexDirection: 'row', gap: 14, marginTop: 40, width: '100%' },
-  proofGridMobile: { flexDirection: 'column' },
-  proofCard: {
-    flex: 1,
-    backgroundColor: BRAND.charcoal,
+  simSlab: {
+    backgroundColor: FORGE.raised,
     borderWidth: 1,
-    borderColor: BRAND.border,
+    borderColor: FORGE.goldLine,
     borderTopWidth: 3,
-    borderTopColor: BRAND.gold,
-    borderRadius: 10,
-    padding: 16,
+    borderTopColor: FORGE.gold,
+    borderRadius: 6,
+    padding: 20,
+    gap: 12,
   },
-  proofLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    color: BRAND.smoke,
-    letterSpacing: 1.2,
+  simHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  simKicker: { fontFamily: 'Cinzel_700Bold', fontSize: 13, color: FORGE.gold, letterSpacing: 1 },
+  simSub: { fontFamily: 'Inter_500Medium', fontSize: 10, color: FORGE.muted, letterSpacing: 0.8 },
+  simRow: { flexDirection: 'row', gap: 6 },
+  simBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.obsidian,
+    alignItems: 'center',
   },
-  proofValue: {
-    fontFamily: 'Cinzel_700Bold',
-    fontSize: 17,
-    color: BRAND.ivory,
-    marginTop: 6,
+  simBtnOn: { backgroundColor: FORGE.gold, borderColor: FORGE.gold },
+  simBtnText: { fontFamily: 'Inter_500Medium', fontSize: 11, color: FORGE.ivorySoft },
+  simStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: FORGE.obsidian,
+    borderWidth: 1,
+    borderColor: FORGE.goldLine,
+    borderRadius: 4,
+    paddingVertical: 12,
   },
+  simStat: { flex: 1, alignItems: 'center' },
+  simDivider: { width: 1, height: 34, backgroundColor: FORGE.goldLine },
+  simStatLabel: { fontFamily: 'Inter_500Medium', fontSize: 9, color: FORGE.muted, letterSpacing: 1 },
+  simStatVal: { fontFamily: 'Cinzel_700Bold', fontSize: 20, color: FORGE.ivory, marginTop: 2 },
+  simStatUnit: { fontFamily: 'Inter_400Regular', fontSize: 10, color: FORGE.muted },
+  waveLabel: { fontFamily: 'Inter_500Medium', fontSize: 10, color: FORGE.muted, letterSpacing: 0.9 },
+  waveBars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 62,
+    paddingHorizontal: 6,
+  },
+  waveCol: { alignItems: 'center', gap: 4, flex: 1 },
+  waveFill: { width: 16, borderRadius: 2 },
+  waveDay: { fontFamily: 'Inter_400Regular', fontSize: 10, color: FORGE.muted },
 
-  sectionOuter: { paddingVertical: 60 },
-  altBand: {
-    backgroundColor: '#0c0c0b',
+  band: { paddingVertical: 56 },
+  bandAlt: {
+    backgroundColor: FORGE.obsidianDeep,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: BRAND.border,
+    borderColor: FORGE.goldLine,
   },
-  sectionInner: {
-    maxWidth: 1120,
+  container: {
+    maxWidth: 1140,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 24,
   },
-  sectionEyebrow: {
+  sectionRune: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 12,
-    color: BRAND.gold,
-    letterSpacing: 1.6,
+    fontSize: 11,
+    color: FORGE.gold,
+    letterSpacing: 1.8,
   },
   sectionTitle: {
     fontFamily: 'Cinzel_400Regular',
-    fontSize: 34,
-    lineHeight: 42,
-    color: BRAND.ivory,
+    fontSize: 32,
+    lineHeight: 40,
+    color: FORGE.ivory,
     marginTop: 8,
   },
-  sectionTitleMobile: { fontSize: 26, lineHeight: 33 },
+  sectionTitleMobile: { fontSize: 25, lineHeight: 32 },
   sectionLead: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 24,
-    color: '#A8A8A8',
-    maxWidth: 560,
+    color: FORGE.ivorySoft,
     marginTop: 10,
+    maxWidth: 540,
   },
 
   splitRow: { gap: 28 },
-  splitRowWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 40 },
-  offerBullets: { gap: 12, marginTop: 24 },
+  splitRowWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 44 },
 
-  formCard: {
-    backgroundColor: BRAND.charcoal,
+  pivotTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 },
+  pivotTab: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.border,
-    borderTopWidth: 3,
-    borderTopColor: BRAND.gold,
-    borderRadius: 12,
-    padding: 22,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.raised,
   },
-  formHeaderRow: {
+  pivotTabOn: { backgroundColor: FORGE.ember, borderColor: FORGE.ember },
+  pivotTabText: { fontFamily: 'Inter_500Medium', fontSize: 11, color: FORGE.ivory, letterSpacing: 0.9 },
+
+  forgedPanel: {
+    backgroundColor: FORGE.raised,
+    borderWidth: 1,
+    borderColor: FORGE.goldLine,
+    borderTopWidth: 3,
+    borderTopColor: FORGE.gold,
+    borderRadius: 6,
+    padding: 22,
+    gap: 10,
+  },
+  panelHighlight: {
+    borderColor: FORGE.gold,
+    borderTopColor: FORGE.ember,
+    backgroundColor: '#1d1914',
+  },
+  panelTopBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  panelTitle: { fontFamily: 'Cinzel_700Bold', fontSize: 16, color: FORGE.ivory, letterSpacing: 1 },
+  panelMeta: { fontFamily: 'Inter_500Medium', fontSize: 11, color: FORGE.ember, letterSpacing: 1 },
+  panelNote: { fontFamily: 'Inter_400Regular', fontSize: 13, color: FORGE.muted },
+  exerciseList: { gap: 8, marginTop: 6 },
+  exerciseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    gap: 10,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(224, 172, 71, 0.14)',
   },
-  formTitle: {
-    fontFamily: 'Cinzel_700Bold',
-    fontSize: 17,
-    color: BRAND.ivory,
-    letterSpacing: 1,
-  },
-  spotsChip: {
-    backgroundColor: BRAND.emberTint12,
+  exerciseIdx: { fontFamily: 'Cinzel_700Bold', fontSize: 12, color: FORGE.gold },
+  exerciseName: { fontFamily: 'Inter_400Regular', fontSize: 14, color: FORGE.ivory },
+
+  rankStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 22 },
+  rankNode: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.ember,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.raised,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  spotsChipText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    color: BRAND.ember,
-    letterSpacing: 0.6,
+  rankNodeOn: { backgroundColor: FORGE.gold, borderColor: FORGE.gold },
+  rankRune: { fontFamily: 'Cinzel_700Bold', fontSize: 15, color: FORGE.gold },
+  rankName: { fontFamily: 'Inter_500Medium', fontSize: 12, color: FORGE.ivory, letterSpacing: 1 },
+  rankDetail: {
+    marginTop: 14,
+    padding: 18,
+    borderLeftWidth: 3,
+    borderLeftColor: FORGE.ember,
+    backgroundColor: FORGE.raised,
   },
+  rankDetailTitle: { fontFamily: 'Cinzel_700Bold', fontSize: 16, color: FORGE.goldPale },
+  rankDetailDesc: { fontFamily: 'Inter_400Regular', fontSize: 14, color: FORGE.ivorySoft, marginTop: 4 },
+
+  offerBullets: { gap: 10, marginTop: 22 },
+  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  bulletText: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 20, color: FORGE.ivory, flex: 1 },
+
   inputLabel: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    color: BRAND.smoke,
+    fontSize: 10,
+    color: FORGE.muted,
     letterSpacing: 1.2,
-    marginTop: 12,
-    marginBottom: 6,
+    marginTop: 6,
   },
   input: {
-    height: 44,
-    borderRadius: 8,
+    height: 42,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.border,
-    backgroundColor: BRAND.obsidian,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.obsidian,
     paddingHorizontal: 12,
-    color: BRAND.ivory,
+    color: FORGE.ivory,
     fontFamily: 'Inter_400Regular',
     fontSize: 14,
   },
@@ -1249,213 +1498,111 @@ const styles = StyleSheet.create({
   choiceChip: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.border,
-    backgroundColor: BRAND.obsidian,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.obsidian,
   },
-  choiceChipOn: { backgroundColor: BRAND.gold, borderColor: BRAND.gold },
-  choiceChipText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: BRAND.ivory },
+  choiceChipOn: { backgroundColor: FORGE.gold, borderColor: FORGE.gold },
+  choiceChipText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: FORGE.ivory },
 
   glp1Toggle: {
-    marginTop: 14,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.goldTint25,
-    backgroundColor: BRAND.goldTint10,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.goldDim,
   },
-  glp1ToggleOn: { backgroundColor: BRAND.gold, borderColor: BRAND.gold },
-  glp1ToggleText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: BRAND.ivory },
-
-  formFeedback: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    marginTop: 12,
-    lineHeight: 19,
-  },
+  glp1ToggleOn: { backgroundColor: FORGE.gold, borderColor: FORGE.gold },
+  glp1ToggleText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: FORGE.ivory },
+  formFeedback: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 6, lineHeight: 19 },
   submitBtn: {
-    marginTop: 16,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: BRAND.ember,
+    marginTop: 8,
+    height: 46,
+    borderRadius: 4,
+    backgroundColor: FORGE.ember,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnGold: {
-    marginTop: 16,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: BRAND.gold,
+    marginTop: 8,
+    height: 46,
+    borderRadius: 4,
+    backgroundColor: FORGE.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: BRAND.obsidian,
+    fontSize: 12,
+    color: FORGE.obsidian,
     letterSpacing: 1,
   },
 
-  downloadCard: {
-    backgroundColor: BRAND.charcoal,
-    borderWidth: 1,
-    borderColor: BRAND.border,
-    borderTopWidth: 3,
-    borderTopColor: BRAND.gold,
-    borderRadius: 12,
-    padding: 22,
-    gap: 10,
-  },
-  downloadTitle: {
-    fontFamily: 'Cinzel_700Bold',
-    fontSize: 18,
-    color: BRAND.ivory,
-  },
-  downloadDesc: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#B0B0B0',
-    flex: 1,
-    marginBottom: 8,
-  },
+  tiersRow: { marginTop: 22, gap: 16 },
+  tiersRowWide: { flexDirection: 'row', alignItems: 'stretch' },
+  downloadTitle: { fontFamily: 'Cinzel_700Bold', fontSize: 17, color: FORGE.ivory },
+  downloadDesc: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 20, color: FORGE.ivorySoft, flex: 1 },
 
   billingToggle: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
-    backgroundColor: BRAND.charcoal,
+    backgroundColor: FORGE.raised,
     borderWidth: 1,
-    borderColor: BRAND.border,
-    borderRadius: 10,
+    borderColor: FORGE.goldLine,
+    borderRadius: 4,
     padding: 4,
-    marginTop: 22,
+    marginTop: 18,
     gap: 4,
   },
-  billingBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 7 },
-  billingBtnActive: { backgroundColor: BRAND.gold },
-  billingText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 12,
-    color: BRAND.smoke,
-    letterSpacing: 0.8,
-  },
-  billingTextActive: { color: BRAND.obsidian },
+  billingBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 3 },
+  billingBtnActive: { backgroundColor: FORGE.gold },
+  billingText: { fontFamily: 'Inter_500Medium', fontSize: 11, color: FORGE.muted, letterSpacing: 0.9 },
+  billingTextActive: { color: FORGE.obsidian },
 
-  tiersRow: { marginTop: 24, gap: 16 },
-  tiersRowWide: { flexDirection: 'row', alignItems: 'stretch' },
-  tierCard: {
-    backgroundColor: BRAND.charcoal,
-    borderWidth: 1,
-    borderColor: BRAND.border,
-    borderTopWidth: 3,
-    borderTopColor: BRAND.gold,
-    borderRadius: 12,
-    padding: 24,
-  },
-  tierCardWide: { flex: 1 },
-  tierCardHighlight: {
-    borderColor: '#f5bf5091',
-    borderTopColor: BRAND.goldPale,
-    backgroundColor: '#1f1b15',
-  },
-  tierBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: BRAND.gold,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    marginBottom: 10,
-  },
   tierBadgeText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 10,
-    color: BRAND.obsidian,
-    letterSpacing: 0.8,
+    color: FORGE.ember,
+    letterSpacing: 1.2,
   },
-  tierName: {
-    fontFamily: 'Cinzel_700Bold',
-    fontSize: 22,
-    color: BRAND.ivory,
-    letterSpacing: 1,
-  },
-  tierSubtitle: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    color: BRAND.smoke,
-    marginTop: 2,
-  },
-  tierPrice: {
-    fontFamily: 'Cinzel_700Bold',
-    fontSize: 32,
-    color: BRAND.gold,
-    marginTop: 14,
-    marginBottom: 16,
-  },
-  tierFeatures: { gap: 10, flex: 1, marginBottom: 22 },
-  tierFeatureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  tierFeatureText: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    lineHeight: 19,
-    color: BRAND.ivory,
-    flex: 1,
-  },
+  tierName: { fontFamily: 'Cinzel_700Bold', fontSize: 22, color: FORGE.ivory, letterSpacing: 1 },
+  tierSubtitle: { fontFamily: 'Inter_400Regular', fontSize: 13, color: FORGE.muted },
+  tierPrice: { fontFamily: 'Cinzel_700Bold', fontSize: 30, color: FORGE.gold, marginVertical: 8 },
+  tierFeatures: { gap: 8, flex: 1, marginBottom: 14 },
   tierCta: {
-    height: 46,
-    borderRadius: 8,
+    height: 44,
+    borderRadius: 4,
     borderWidth: 1,
-    borderColor: BRAND.gold,
-    backgroundColor: BRAND.goldTint10,
+    borderColor: FORGE.goldLine,
+    backgroundColor: FORGE.goldDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tierCtaHighlight: { backgroundColor: BRAND.ember, borderColor: BRAND.ember },
-  tierCtaText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-    color: BRAND.ivory,
-    letterSpacing: 0.9,
-  },
+  tierCtaHighlight: { backgroundColor: FORGE.ember, borderColor: FORGE.ember },
+  tierCtaText: { fontFamily: 'Inter_500Medium', fontSize: 12, color: FORGE.ivory, letterSpacing: 1 },
 
   footerOuter: {
     borderTopWidth: 1,
-    borderTopColor: BRAND.border,
-    paddingVertical: 40,
-    backgroundColor: '#101010',
+    borderTopColor: FORGE.goldLine,
+    paddingVertical: 36,
+    backgroundColor: FORGE.obsidianDeep,
   },
   footerInner: {
-    maxWidth: 1120,
+    maxWidth: 1140,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 24,
     alignItems: 'center',
     gap: 12,
   },
-  footerLogo: { width: 190, height: 42 },
-  footerTagline: {
-    fontFamily: 'Cinzel_400Regular',
-    fontSize: 13,
-    color: BRAND.gold,
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  footerLinks: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: 6,
-  },
-  footerLink: { fontFamily: 'Inter_400Regular', fontSize: 13, color: '#A8A8A8' },
-  footerCopy: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 12,
-    color: BRAND.smoke,
-    marginTop: 6,
-  },
+  footerLogo: { width: 180, height: 40 },
+  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
+  footerLink: { fontFamily: 'Inter_400Regular', fontSize: 13, color: FORGE.ivorySoft },
+  footerCopy: { fontFamily: 'Inter_400Regular', fontSize: 12, color: FORGE.muted },
 });
