@@ -267,8 +267,9 @@ export default function LandingScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 860;
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { setProfile } = useUserStore();
+  const { profile, setProfile } = useUserStore();
   const onboarding = useOnboardingStore();
+  const isSignedIn = Boolean(profile?.onboardingComplete);
 
   // Live Forge Simulator state
   const [simGoal, setSimGoal] = useState<SimGoal>('glp1');
@@ -513,15 +514,22 @@ export default function LandingScreen() {
                   </TouchableOpacity>
                 </>
               )}
-              <TouchableOpacity onPress={() => router.push('/signin')} style={styles.navGhostBtn}>
-                <Text style={styles.navGhostText}>SIGN IN</Text>
+              <TouchableOpacity
+                onPress={() => router.push((isSignedIn ? '/(tabs)' : '/signin') as Href)}
+                style={styles.navGhostBtn}
+              >
+                <Text style={styles.navGhostText}>
+                  {isSignedIn ? 'DASHBOARD' : 'SIGN IN'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => scrollTo(signupY)}
+                onPress={() => (isSignedIn ? router.push('/(tabs)') : scrollTo(signupY))}
                 style={styles.navPrimaryBtn}
                 activeOpacity={0.85}
               >
-                <Text style={styles.navPrimaryText}>CLAIM PRO YEAR</Text>
+                <Text style={styles.navPrimaryText}>
+                  {isSignedIn ? 'OPEN APP' : 'CLAIM PRO YEAR'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

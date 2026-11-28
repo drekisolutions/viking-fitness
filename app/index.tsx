@@ -69,12 +69,12 @@ export default function Index() {
     );
   }
 
-  if (profile?.onboardingComplete) {
-    return <Redirect href="/(tabs)" />;
-  }
-
   if (Platform.OS === 'web') {
     return <LandingScreen />;
+  }
+
+  if (profile?.onboardingComplete) {
+    return <Redirect href="/(tabs)" />;
   }
 
   return <Redirect href="/onboarding" />;
