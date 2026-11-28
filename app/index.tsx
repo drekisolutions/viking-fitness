@@ -6,7 +6,7 @@ import { useUserStore } from '@/store/user';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useTrackerStore } from '@/store/tracker';
 import { supabase } from '@/lib/supabase';
-import { fetchAppProfile } from '@/lib/session';
+import { fetchAppProfile, upsertProfileFromOnboarding } from '@/lib/session';
 import { colors } from '@/constants/theme';
 
 export default function Index() {
@@ -24,10 +24,17 @@ export default function Index() {
         } = await supabase.auth.getSession();
 
         if (session?.user && mounted) {
-          const profileData = await fetchAppProfile(
+          let profileData = await fetchAppProfile(
             session.user.id,
             session.user.email || ''
           );
+          if (!profileData) {
+            profileData = await upsertProfileFromOnboarding(
+              session.user.id,
+              session.user.email || '',
+              session.user.user_metadata
+            );
+          }
           if (profileData && mounted) {
             setProfile(profileData);
             initFromProfile(profileData);

@@ -20,7 +20,7 @@ import { useUserStore } from '@/store/user';
 import { Card } from '@/components/ui/Card';
 import { colors, fonts, radius } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
-import { fetchAppProfile } from '@/lib/session';
+import { fetchAppProfile, upsertProfileFromOnboarding } from '@/lib/session';
 import { useTrackerStore } from '@/store/tracker';
 import { identifyUser, trackEvent } from '@/lib/analytics';
 
@@ -80,7 +80,14 @@ export default function SignInScreen() {
       }
 
       if (data.user) {
-        const profileData = await fetchAppProfile(data.user.id, data.user.email || '');
+        let profileData = await fetchAppProfile(data.user.id, data.user.email || '');
+        if (!profileData) {
+          profileData = await upsertProfileFromOnboarding(
+            data.user.id,
+            data.user.email || '',
+            data.user.user_metadata
+          );
+        }
         if (profileData) {
           setProfile(profileData);
           // Seed the onboarding store so macro/goal data is available across tabs.

@@ -21,6 +21,8 @@ import { useTrackerStore, getTodayDateKey } from '@/store/tracker';
 import { Card } from '@/components/ui/Card';
 import { colors, fonts, radius } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
+import { fetchAppProfile } from '@/lib/session';
+import { showAlert } from '@/lib/confirm';
 import { STRIPE_PRICES } from '@/lib/stripe';
 import { upgradeToPremium } from '@/lib/upgrade';
 import { getNativePrices } from '@/lib/purchases';
@@ -155,13 +157,40 @@ export default function AccountScreen() {
   // user but no session — entering the app then would silently discard the
   // profile (RLS blocks the write) and strand the user, so we stop here.
   const signUpWithSession = async (): Promise<string | null> => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const emailRedirectTo =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? `${window.location.origin}/`
+        : undefined;
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo,
+        data: {
+          name: onboarding.name,
+          age: onboarding.age,
+          sex: onboarding.sex,
+          height_ft: onboarding.heightFt,
+          height_in: onboarding.heightIn,
+          weight_lbs: onboarding.weightLbs,
+          goal: onboarding.goal,
+          meal_plan: onboarding.mealPlan,
+          activity_level: onboarding.activityLevel,
+          activity_label: onboarding.activityLabel,
+          calories: onboarding.calories,
+          protein: onboarding.protein,
+          carbs: onboarding.carbs,
+          fat: onboarding.fat,
+          bmi: onboarding.bmi,
+        },
+      },
+    });
     if (error) throw error;
     if (!data.user) return null;
     if (!data.session) {
-      Alert.alert(
+      showAlert(
         'Confirm your email',
-        'We sent a confirmation link to your email. Confirm it, then sign in to continue.',
+        'We sent a confirmation link to your email. Your stats are saved — confirm your email, then sign in to enter the forge.',
       );
       return null;
     }
@@ -175,10 +204,11 @@ export default function AccountScreen() {
       const userId = await signUpWithSession();
       if (userId) {
         await saveProfileToSupabase(userId);
-        enterApp(userId, email, plan);
+        const saved = await fetchAppProfile(userId, email.trim());
+        enterApp(userId, email.trim(), saved?.plan ?? plan);
       }
     } catch (e: any) {
-      Alert.alert('Sign up failed', e.message);
+      showAlert('Sign up failed', e.message);
     } finally {
       setLoading(false);
     }
@@ -195,6 +225,13 @@ export default function AccountScreen() {
         // New accounts default to the free plan (DB default); the payment
         // webhook flips profiles.plan to premium after a successful purchase.
         await saveProfileToSupabase(userId);
+
+        // If a server trigger already granted Pro/Premium (e.g. comp account), enter immediately.
+        const saved = await fetchAppProfile(userId, email.trim());
+        if (saved?.plan === 'pro' || saved?.plan === 'premium') {
+          enterApp(userId, email.trim(), saved.plan);
+          return;
+        }
 
         // Single compliant path: web→Stripe, native→Play Billing/IAP, else fallback
         const outcome = await upgradeToPremium(userId, 'monthly');
