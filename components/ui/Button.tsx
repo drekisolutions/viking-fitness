@@ -89,8 +89,8 @@ const styles = StyleSheet.create({
   },
   baseText: {
     fontFamily: fonts.heading,
-    fontSize: 16,
-    letterSpacing: 0.5,
+    fontSize: 14,
+    letterSpacing: 1.2,
   },
   primaryText: {
     color: colors.black,

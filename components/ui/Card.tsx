@@ -29,7 +29,17 @@ export function Card({ children, style, glowColor = 'none' }: CardProps) {
       : {};
 
   return (
-    <View style={[styles.card, glowStyle, style]}>
+    <View
+      style={[
+        styles.card,
+        {
+          borderTopColor:
+            glowColor === 'blue' ? colors.blue : colors.gold,
+        },
+        glowStyle,
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -41,6 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
+    borderTopWidth: 2.5,
     padding: 16,
   },
 });
