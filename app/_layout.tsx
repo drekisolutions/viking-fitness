@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OpeningVideoSplash } from '@/components/OpeningVideoSplash';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { inject } from '@vercel/analytics';
 import { useFonts } from 'expo-font';
@@ -30,6 +31,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useFrameworkReady();
+  const [showOpeningVideo, setShowOpeningVideo] = useState(true);
 
   useEffect(() => {
     initAnalytics();
@@ -85,6 +87,9 @@ export default function RootLayout() {
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="light" />
+      {showOpeningVideo && (
+        <OpeningVideoSplash onFinish={() => setShowOpeningVideo(false)} />
+      )}
     </SafeAreaProvider>
   );
 }
