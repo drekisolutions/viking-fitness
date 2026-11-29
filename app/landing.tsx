@@ -45,7 +45,7 @@ import {
 } from '@/constants/calculations';
 
 const ANDROID_APK_URL =
-  'https://expo.dev/artifacts/eas/mX7Q9S2AJNGstBtrTqQP7NXZtnlCdHSZ1ihtzUoM4jA.apk';
+  'https://expo.dev/artifacts/eas/Jutk4dF1XxKy4nwrc4IHUCFRvcm6NrJ6wXPqWLoFK1E.apk';
 
 // Live www.dreki-solutions.ai ("dreki-forge") palette
 const FORGE = {
