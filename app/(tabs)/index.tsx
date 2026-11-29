@@ -941,8 +941,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
-  raidTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 },
-  raidBossName: { fontFamily: fonts.heading, fontSize: 12, color: colors.frost, letterSpacing: 1 },
+  raidTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 7,
+  },
+  raidBossName: {
+    fontFamily: fonts.heading,
+    fontSize: 11,
+    color: colors.frost,
+    letterSpacing: 0.6,
+    flexShrink: 1,
+  },
   raidDamageText: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.gold },
   dailyCmdHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   refuelBadge: {
