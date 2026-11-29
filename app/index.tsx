@@ -54,6 +54,17 @@ export default function Index() {
     };
   }, [initFromProfile, setProfile]);
 
+  const isStandalonePwa =
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    ((window.navigator as any).standalone === true ||
+      window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+      window.location.search.includes('source=pwa'));
+
+  if (Platform.OS === 'web' && !isStandalonePwa) {
+    return <LandingScreen />;
+  }
+
   if (!_hasHydrated || !sessionChecked) {
     return (
       <View
@@ -67,17 +78,6 @@ export default function Index() {
         <ActivityIndicator color={colors.gold} size="large" />
       </View>
     );
-  }
-
-  const isStandalonePwa =
-    Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    ((window.navigator as any).standalone === true ||
-      window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
-      window.location.search.includes('source=pwa'));
-
-  if (Platform.OS === 'web' && !isStandalonePwa) {
-    return <LandingScreen />;
   }
 
   if (profile?.onboardingComplete) {
