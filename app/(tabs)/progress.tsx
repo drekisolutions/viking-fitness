@@ -324,8 +324,10 @@ export default function ProgressScreen() {
       <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.header}>
-          <View>
-            <Text style={styles.headerTitle}>PROGRESS</Text>
+          <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>
+              PROGRESS
+            </Text>
             <Text style={styles.headerSub}>Track Your Gains</Text>
           </View>
           <TouchableOpacity
@@ -350,7 +352,7 @@ export default function ProgressScreen() {
         {/* Weight Trend (EMA) Card */}
         <Card glowColor="blue" style={styles.weightCard}>
           <View style={styles.cardTopRow}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
               <Text style={styles.cardLabel}>CURRENT WEIGHT · TREND {latestTrend.toFixed(1)}</Text>
               <Text style={styles.bigValue}>
                 {currentWeight} <Text style={styles.bigUnit}>lbs</Text>
@@ -663,7 +665,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 16,
   },
-  headerTitle: { fontFamily: fonts.display, fontSize: 40, color: colors.white, letterSpacing: 2, lineHeight: 40 },
+  headerTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.white, letterSpacing: 1.5, lineHeight: 28 },
   headerSub: { fontFamily: fonts.headingLight, fontSize: 13, color: colors.muted, letterSpacing: 3 },
   logWeightBtn: {
     flexDirection: 'row',
@@ -680,7 +682,7 @@ const styles = StyleSheet.create({
   weightCard: { marginBottom: 20 },
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
   cardLabel: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted, letterSpacing: 1.5, marginBottom: 4 },
-  bigValue: { fontFamily: fonts.display, fontSize: 46, color: colors.white, lineHeight: 48 },
+  bigValue: { fontFamily: fonts.display, fontSize: 32, color: colors.white, lineHeight: 36 },
   bigUnit: { fontSize: 20, color: colors.muted },
   changeBadge: {
     backgroundColor: 'rgba(76, 175, 80, 0.1)',
@@ -724,7 +726,7 @@ const styles = StyleSheet.create({
   },
   armorStatus: { fontFamily: fonts.heading, fontSize: 12, color: colors.gold, letterSpacing: 1.5 },
   armorHeadline: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.frost },
-  armorScore: { fontFamily: fonts.display, fontSize: 38, color: colors.gold, lineHeight: 40 },
+  armorScore: { fontFamily: fonts.display, fontSize: 28, color: colors.gold, lineHeight: 32 },
   armorGuidance: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, lineHeight: 17 },
 
   measureGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 },
@@ -747,7 +749,7 @@ const styles = StyleSheet.create({
 
   streakCard: { marginBottom: 20 },
   campaignHeader: { marginBottom: 14 },
-  campaignBig: { fontFamily: fonts.display, fontSize: 40, color: colors.gold, lineHeight: 42 },
+  campaignBig: { fontFamily: fonts.display, fontSize: 28, color: colors.gold, lineHeight: 32 },
   campaignUnit: { fontFamily: fonts.headingLight, fontSize: 18, color: colors.muted },
   campaignSub: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
   campaignRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -777,7 +779,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitle: { fontFamily: fonts.display, fontSize: 28, color: colors.gold, letterSpacing: 1.5 },
+  modalTitle: { fontFamily: fonts.display, fontSize: 22, color: colors.gold, letterSpacing: 1.2 },
   fieldLabel: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted, letterSpacing: 1.5, marginBottom: 6 },
   modalInput: {
     backgroundColor: colors.surfaceLight,

@@ -273,7 +273,13 @@ export default function ProfileScreen() {
       <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>PROFILE</Text>
+          <Text
+            style={[styles.headerTitle, { flex: 1, minWidth: 0, paddingRight: 10 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            PROFILE
+          </Text>
           <View style={styles.rankChip}>
             <Text style={styles.rankChipText}>⚔ {rankState.rank.toUpperCase()}</Text>
           </View>
@@ -289,7 +295,13 @@ export default function ProfileScreen() {
           <View style={styles.crestCircle}>
             <Text style={styles.crestInitials}>{initials}</Text>
           </View>
-          <Text style={styles.profileName}>{displayName.toUpperCase()}</Text>
+          <Text
+            style={styles.profileName}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {displayName.toUpperCase()}
+          </Text>
           <View style={styles.goalBadge}>
             <Text style={styles.goalBadgeText}>
               {onboarding.goal.toUpperCase()} · {onboarding.mealPlan.replace('-', ' ').toUpperCase()}
@@ -661,7 +673,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 16,
   },
-  headerTitle: { fontFamily: fonts.display, fontSize: 40, color: colors.white, letterSpacing: 2, lineHeight: 40 },
+  headerTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.white, letterSpacing: 1.5, lineHeight: 28 },
   rankChip: {
     backgroundColor: 'rgba(214,167,86,0.12)',
     borderWidth: 1,
@@ -685,8 +697,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 14,
   },
-  crestInitials: { fontFamily: fonts.display, fontSize: 38, color: colors.gold, letterSpacing: 2 },
-  profileName: { fontFamily: fonts.display, fontSize: 36, color: colors.white, letterSpacing: 2, lineHeight: 36, marginBottom: 8 },
+  crestInitials: { fontFamily: fonts.display, fontSize: 28, color: colors.gold, letterSpacing: 1.5 },
+  profileName: { fontFamily: fonts.display, fontSize: 24, color: colors.white, letterSpacing: 1.5, lineHeight: 28, marginBottom: 8 },
   goalBadge: {
     backgroundColor: 'rgba(214, 167, 86, 0.1)',
     paddingHorizontal: 14,
@@ -706,7 +718,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   statItem: { flex: 1, alignItems: 'center' },
-  statValue: { fontFamily: fonts.display, fontSize: 32, color: colors.white, lineHeight: 32 },
+  statValue: { fontFamily: fonts.display, fontSize: 24, color: colors.white, lineHeight: 28 },
   statLabel: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 4 },
   statDivider: { width: 1, backgroundColor: colors.border, marginVertical: 4 },
   sectionTitle: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted, letterSpacing: 2, marginBottom: 12 },
@@ -790,7 +802,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitle: { fontFamily: fonts.display, fontSize: 28, color: colors.gold, letterSpacing: 1.5 },
+  modalTitle: { fontFamily: fonts.display, fontSize: 22, color: colors.gold, letterSpacing: 1.2 },
   fieldLabel: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted, letterSpacing: 1.5, marginBottom: 6 },
   modalInput: {
     backgroundColor: colors.surfaceLight,

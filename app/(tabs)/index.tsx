@@ -223,6 +223,7 @@ export default function HomeScreen() {
   } = useTrackerStore();
 
   const userName = userProfile?.name || onboarding.name || 'Warrior';
+  const firstName = userName.trim().split(/\s+/)[0] || 'Warrior';
   const todayKey = getTodayDateKey();
 
   const heightIn = onboarding.heightFt * 12 + onboarding.heightIn;
@@ -478,15 +479,21 @@ export default function HomeScreen() {
           <FadeSlide delay={60}>
             <View style={styles.heroCard}>
               <LinearGradient
-                colors={['#0D1A2E', colors.surface]}
+                colors={['#1f1912', colors.surface]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.heroTop}>
-                <View>
+                <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
                   <Text style={styles.greeting}>{getGreeting()}</Text>
-                  <Text style={styles.heroName}>{userName.toUpperCase()}</Text>
+                  <Text
+                    style={styles.heroName}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {firstName.toUpperCase()}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => router.push('/(tabs)/progress')}
@@ -838,9 +845,9 @@ const styles = StyleSheet.create({
   },
   headerBrand: {
     fontFamily: fonts.display,
-    fontSize: 20,
+    fontSize: 17,
     color: colors.gold,
-    letterSpacing: 3,
+    letterSpacing: 2,
   },
   bellWrap: {
     width: 40,
@@ -867,19 +874,23 @@ const styles = StyleSheet.create({
   heroCard: {
     marginHorizontal: 20,
     marginTop: 12,
-    borderRadius: 20,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderTopWidth: 2.5,
+    borderTopColor: colors.gold,
     padding: 20,
     overflow: 'hidden',
     backgroundColor: colors.surface,
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  greeting: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  greeting: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   heroName: {
     fontFamily: fonts.display,
-    fontSize: 36,
+    fontSize: 24,
     color: colors.frost,
-    marginTop: -2,
-    lineHeight: 38,
+    marginTop: 2,
+    lineHeight: 28,
   },
   rankBadge: {
     backgroundColor: 'rgba(214,167,86,0.15)',
@@ -1031,7 +1042,7 @@ const styles = StyleSheet.create({
   questLeft: { flex: 1 },
   questTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   questEyebrow: { fontFamily: fonts.heading, fontSize: 11, color: colors.blue, letterSpacing: 2 },
-  questName: { fontFamily: fonts.display, fontSize: 26, color: colors.frost, lineHeight: 28, marginTop: 2 },
+  questName: { fontFamily: fonts.display, fontSize: 20, color: colors.frost, lineHeight: 24, marginTop: 2 },
   questSubtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
   questStats: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   questStat: { fontFamily: fonts.heading, fontSize: 12, color: colors.frost },

@@ -634,8 +634,10 @@ export default function NutritionScreen() {
       <StatusBar style="light" />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.header}>
-          <View>
-            <Text style={styles.headerTitle}>NUTRITION</Text>
+          <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
+            <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>
+              NUTRITION
+            </Text>
             <Text style={[styles.headerSub, { color: plan.accentColor }]}>
               {plan.name.toUpperCase()} PLAN
             </Text>
@@ -1382,7 +1384,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
-  headerTitle: { fontFamily: fonts.display, fontSize: 40, color: colors.white, letterSpacing: 2, lineHeight: 40 },
+  headerTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.white, letterSpacing: 1.5, lineHeight: 28 },
   headerSub: { fontFamily: fonts.headingLight, fontSize: 13, letterSpacing: 3 },
   searchBtn: {
     width: 44,
@@ -1455,12 +1457,12 @@ const styles = StyleSheet.create({
   summaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
   summaryLabel: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted, letterSpacing: 2, marginBottom: 6 },
   calRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  calConsumed: { fontFamily: fonts.display, fontSize: 42, color: colors.white, lineHeight: 42 },
+  calConsumed: { fontFamily: fonts.display, fontSize: 30, color: colors.white, lineHeight: 34 },
   calSep: { fontFamily: fonts.body, fontSize: 22, color: colors.muted, lineHeight: 38 },
   calGoal: { fontFamily: fonts.heading, fontSize: 20, color: colors.muted, lineHeight: 38 },
   calUnit: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginLeft: 4, marginBottom: 4 },
   remainBox: { alignItems: 'flex-end' },
-  remainValue: { fontFamily: fonts.display, fontSize: 28, color: colors.blue, lineHeight: 28 },
+  remainValue: { fontFamily: fonts.display, fontSize: 22, color: colors.blue, lineHeight: 26 },
   remainLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.muted, marginTop: 2 },
   macroStrip: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
   macroCol: { flex: 1, paddingHorizontal: 6, alignItems: 'center' },
@@ -1476,7 +1478,7 @@ const styles = StyleSheet.create({
 
   planDescWrap: { marginBottom: 22, paddingHorizontal: 4 },
   planDescName: { fontFamily: fonts.heading, fontSize: 12, letterSpacing: 2, marginBottom: 2 },
-  planDescTagline: { fontFamily: fonts.display, fontSize: 26, color: colors.frost, lineHeight: 28, marginBottom: 8 },
+  planDescTagline: { fontFamily: fonts.display, fontSize: 20, color: colors.frost, lineHeight: 24, marginBottom: 8 },
   planDescText: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, lineHeight: 20, marginBottom: 12 },
   planMacroChips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   planMacroChip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.full, borderWidth: 1, backgroundColor: colors.surface },
@@ -1572,7 +1574,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  modalTitle: { fontFamily: fonts.display, fontSize: 26, color: colors.frost, letterSpacing: 1 },
+  modalTitle: { fontFamily: fonts.display, fontSize: 20, color: colors.frost, letterSpacing: 1 },
   modalTabRow: { flexDirection: 'row', gap: 6, marginBottom: 14 },
   modalTabBtn: { flex: 1, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.surfaceLight, alignItems: 'center' },
   modalTabBtnActive: { backgroundColor: colors.blue },
