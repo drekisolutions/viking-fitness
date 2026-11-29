@@ -69,7 +69,14 @@ export default function Index() {
     );
   }
 
-  if (Platform.OS === 'web') {
+  const isStandalonePwa =
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    ((window.navigator as any).standalone === true ||
+      window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+      window.location.search.includes('source=pwa'));
+
+  if (Platform.OS === 'web' && !isStandalonePwa) {
     return <LandingScreen />;
   }
 
