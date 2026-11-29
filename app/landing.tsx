@@ -283,6 +283,7 @@ export default function LandingScreen() {
   const [signupY, setSignupY] = useState(0);
   const [downloadY, setDownloadY] = useState(0);
   const [feedbackY, setFeedbackY] = useState(0);
+  const [iosModalOpen, setIosModalOpen] = useState(false);
 
   // Sign-up form
   const [name, setName] = useState('');
@@ -938,10 +939,11 @@ export default function LandingScreen() {
                 <Smartphone size={20} color={FORGE.steel} />
                 <Text style={styles.downloadTitle}>IPHONE / IPAD</Text>
                 <Text style={styles.downloadDesc}>
-                  Native iOS TestFlight in progress. Use Safari → Share → Add to Home Screen now.
+                  Install straight to your iPhone Home Screen via Safari—or join the iOS TestFlight
+                  beta.
                 </Text>
-                <TouchableOpacity style={styles.tierCta} onPress={() => router.push('/onboarding')}>
-                  <Text style={styles.tierCtaText}>OPEN IN SAFARI</Text>
+                <TouchableOpacity style={styles.tierCta} onPress={() => setIosModalOpen(true)}>
+                  <Text style={styles.tierCtaText}>INSTALL ON IPHONE</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1159,6 +1161,36 @@ export default function LandingScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {iosModalOpen && (
+        <View style={styles.iosBackdrop}>
+          <View style={styles.iosModal}>
+            <Text style={styles.panelTitle}>INSTALL ON IPHONE / IPAD</Text>
+            <Text style={styles.iosStep}>
+              1. Open <Text style={{ color: FORGE.gold }}>viking-fitness.dreki-solutions.ai</Text> in
+              Safari.
+            </Text>
+            <Text style={styles.iosStep}>
+              2. Tap the <Text style={{ color: FORGE.gold }}>Share</Text> icon at the bottom of
+              Safari.
+            </Text>
+            <Text style={styles.iosStep}>
+              3. Scroll down and tap{' '}
+              <Text style={{ color: FORGE.gold }}>Add to Home Screen</Text>.
+            </Text>
+            <Text style={styles.iosNote}>
+              TestFlight native beta is built (`b4707b72`) and awaiting App Store Connect upload.
+            </Text>
+            <TouchableOpacity
+              style={styles.submitBtnGold}
+              onPress={() => setIosModalOpen(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.submitBtnText}>GOT IT</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -1613,4 +1645,30 @@ const styles = StyleSheet.create({
   footerLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20 },
   footerLink: { fontFamily: 'Inter_400Regular', fontSize: 13, color: FORGE.ivorySoft },
   footerCopy: { fontFamily: 'Inter_400Regular', fontSize: 12, color: FORGE.muted },
+  iosBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    zIndex: 50,
+  },
+  iosModal: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: FORGE.raised,
+    borderWidth: 1,
+    borderColor: FORGE.gold,
+    borderTopWidth: 3,
+    borderTopColor: FORGE.gold,
+    borderRadius: 6,
+    padding: 22,
+    gap: 10,
+  },
+  iosStep: { fontFamily: 'Inter_400Regular', fontSize: 14, color: FORGE.ivory, lineHeight: 21 },
+  iosNote: { fontFamily: 'Inter_400Regular', fontSize: 12, color: FORGE.muted, marginTop: 4 },
 });
