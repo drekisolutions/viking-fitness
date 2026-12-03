@@ -245,11 +245,10 @@ const TIERS = [
   },
   {
     name: 'PRO',
-    subtitle: 'First 10 Sign-Ups: Year 1 Free',
+    subtitle: '24/7 Mimir AI Coach & Plate Photo Scan',
     monthly: '$24.99/mo',
     annual: '$149/yr',
-    badge: 'FOUNDING 10: $0 YR 1',
-    cta: 'CLAIM FREE PRO YEAR',
+    cta: 'GET VIKING PRO',
     route: '#signup',
     highlight: true,
     features: [
@@ -277,7 +276,6 @@ export default function LandingScreen() {
   const [pivotIdx, setPivotIdx] = useState<number>(0);
   const [rankIdx, setRankIdx] = useState<number>(2);
   const [billing, setBilling] = useState<'annual' | 'monthly'>('annual');
-  const [spotsRemaining, setSpotsRemaining] = useState<number>(10);
 
   // Scroll targets
   const [signupY, setSignupY] = useState(0);
@@ -302,20 +300,6 @@ export default function LandingScreen() {
   const [sendingFb, setSendingFb] = useState(false);
   const [fbMsg, setFbMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    Promise.resolve(supabase.rpc('get_founding_spots_remaining'))
-      .then(({ data, error }) => {
-        if (active && !error && typeof data === 'number') {
-          setSpotsRemaining(data);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const simNumbers = useMemo(() => {
     const tdee = calculateTDEE(simWeight, 70, 34, 'male', 1.55);
     const goalKey = simGoal === 'glp1' ? 'cut' : simGoal;
@@ -335,7 +319,7 @@ export default function LandingScreen() {
     scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
   };
 
-  const handleFoundingSignUp = async () => {
+  const handleSignUp = async () => {
     setSignupMsg(null);
     const trimmedEmail = email.trim();
     const trimmedName = name.trim() || 'Warrior';
@@ -366,7 +350,7 @@ export default function LandingScreen() {
       if (!data.session) {
         setSignupMsg({
           type: 'ok',
-          text: 'Account created. Confirm your email, then sign in to activate your Founding Year.',
+          text: 'Account created. Confirm your email, then sign in.',
         });
         return;
       }
@@ -378,30 +362,6 @@ export default function LandingScreen() {
         meal_plan: onGlp1 ? 'glp1' : 'balanced',
         onboarding_complete: false,
       });
-
-      let grantedPlan: 'free' | 'pro' = 'free';
-      try {
-        const res = await fetch(
-          `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/claim-founding-offer`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${data.session.access_token}`,
-              apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
-            },
-          }
-        );
-        const claimData = await res.json();
-        if (res.ok && claimData?.claimed) {
-          grantedPlan = 'pro';
-          if (typeof claimData.remaining === 'number') {
-            setSpotsRemaining(claimData.remaining);
-          }
-        }
-      } catch {
-        // Non-fatal
-      }
 
       onboarding.setField('name', trimmedName);
       onboarding.setField('goal', goal);
@@ -423,12 +383,12 @@ export default function LandingScreen() {
         carbs: onboarding.carbs || 200,
         fat: onboarding.fat || 70,
         bmi: onboarding.bmi || 26,
-        plan: grantedPlan,
+        plan: 'free',
         onboardingComplete: false,
       });
 
-      identifyUser(data.user.id, { plan: grantedPlan, goal, foundingOffer: grantedPlan === 'pro' });
-      trackEvent('landing_signup', { plan: grantedPlan, goal });
+      identifyUser(data.user.id, { plan: 'free', goal });
+      trackEvent('landing_signup', { plan: 'free', goal });
       router.replace('/onboarding/body');
     } catch (e: any) {
       setSignupMsg({ type: 'err', text: e?.message ?? 'Sign up failed.' });
@@ -477,18 +437,6 @@ export default function LandingScreen() {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <ScrollView ref={scrollRef} style={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Founding 10 Banner */}
-        <TouchableOpacity
-          style={styles.offerBar}
-          onPress={() => scrollTo(signupY)}
-          activeOpacity={0.9}
-        >
-          <Text style={styles.offerBarText}>
-            ᚠ FOUNDING 10 WARRIORS: FIRST 10 SIGN-UPS GET 1 YEAR OF VIKING PRO FREE ({spotsRemaining}
-            /10 SPOTS LEFT) →
-          </Text>
-        </TouchableOpacity>
-
         {/* Top Bar */}
         <View style={styles.navOuter}>
           <View style={styles.navInner}>
@@ -529,7 +477,7 @@ export default function LandingScreen() {
                 activeOpacity={0.85}
               >
                 <Text style={styles.navPrimaryText}>
-                  {isSignedIn ? 'OPEN APP' : 'CLAIM PRO YEAR'}
+                  {isSignedIn ? 'OPEN APP' : 'SIGN UP'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -561,11 +509,7 @@ export default function LandingScreen() {
                   onPress={() => scrollTo(signupY)}
                   activeOpacity={0.88}
                 >
-                  <Text style={styles.ctaPrimaryText}>
-                    {spotsRemaining > 0
-                      ? `CLAIM FREE PRO YEAR (${spotsRemaining}/10)`
-                      : 'START 7-DAY FREE TRIAL'}
-                  </Text>
+                  <Text style={styles.ctaPrimaryText}>SIGN UP</Text>
                   <ArrowRight size={16} color={FORGE.obsidian} />
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -764,7 +708,7 @@ export default function LandingScreen() {
           </View>
         </View>
 
-        {/* Founding 10 Sign-Up Section */}
+        {/* Sign-up */}
         <View
           style={[styles.band, styles.bandAlt]}
           onLayout={(e) => setSignupY(e.nativeEvent.layout.y)}
@@ -772,13 +716,11 @@ export default function LandingScreen() {
           <View style={styles.container}>
             <View style={[styles.splitRow, isWide && styles.splitRowWide]}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sectionRune}>ᚠ FOUNDING WARRIOR OFFER</Text>
                 <Text style={[styles.sectionTitle, !isWide && styles.sectionTitleMobile]}>
-                  FIRST 10 SIGN-UPS GET 1 YEAR OF VIKING PRO FREE
+                  Viking Pro: $149/year
                 </Text>
                 <Text style={styles.sectionLead}>
-                  Normally $149/year. Claim one of the {spotsRemaining} remaining Founding Warrior
-                  spots—unlocking Mimir 24/7 AI Coach, Plate Photo Scan, and every Premium tool.
+                  Mimir 24/7 AI Coach, Plate Photo Scan, and every Premium tool.
                 </Text>
 
                 <View style={styles.offerBullets}>
@@ -799,7 +741,6 @@ export default function LandingScreen() {
               <View style={[styles.forgedPanel, isWide && { width: 460 }]}>
                 <View style={styles.panelTopBar}>
                   <Text style={styles.panelTitle}>FORGE YOUR ACCOUNT</Text>
-                  <Text style={styles.panelMeta}>{spotsRemaining}/10 LEFT</Text>
                 </View>
 
                 <Text style={styles.inputLabel}>NAME</Text>
@@ -879,18 +820,14 @@ export default function LandingScreen() {
 
                 <TouchableOpacity
                   style={styles.submitBtn}
-                  onPress={handleFoundingSignUp}
+                  onPress={handleSignUp}
                   disabled={signingUp}
                   activeOpacity={0.85}
                 >
                   {signingUp ? (
                     <ActivityIndicator size="small" color={FORGE.obsidian} />
                   ) : (
-                    <Text style={styles.submitBtnText}>
-                      {spotsRemaining > 0
-                        ? 'CLAIM FREE PRO YEAR & ENTER'
-                        : 'CREATE ACCOUNT & START TRIAL'}
-                    </Text>
+                    <Text style={styles.submitBtnText}>SIGN UP</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -1136,9 +1073,6 @@ export default function LandingScreen() {
               resizeMode="contain"
             />
             <View style={styles.footerLinks}>
-              <TouchableOpacity onPress={() => scrollTo(signupY)}>
-                <Text style={styles.footerLink}>Founding Offer</Text>
-              </TouchableOpacity>
               <TouchableOpacity onPress={() => scrollTo(downloadY)}>
                 <Text style={styles.footerLink}>Download</Text>
               </TouchableOpacity>
@@ -1198,20 +1132,6 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: FORGE.obsidian },
   scroll: { flex: 1, backgroundColor: FORGE.obsidian },
-
-  offerBar: {
-    backgroundColor: FORGE.gold,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  offerBarText: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    color: FORGE.obsidian,
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
 
   navOuter: {
     borderBottomWidth: 1,
